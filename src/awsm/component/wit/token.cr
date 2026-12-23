@@ -1,3 +1,4 @@
+# WebAssembly Interface Types (WIT) token definitions.
 module Awsm::Component::WIT
   # Token types for the WIT (WebAssembly Interface Types) lexer.
   #
@@ -23,6 +24,13 @@ module Awsm::Component::WIT
   #
   #   greet: func(p: person) -> string;
   # }
+  # ```
+  #
+  # ## Crystal Example
+  #
+  # ```
+  # token_type = Awsm::Component::WIT::TokenType::Interface
+  # token_type.interface? # => true
   # ```
   enum TokenType
     # Keywords
@@ -103,7 +111,12 @@ module Awsm::Component::WIT
   # ## Example
   #
   # ```
-  # token = Token.new(TokenType::Identifier, "my-function", line: 10, column: 5)
+  # token = Awsm::Component::WIT::Token.new(
+  #   Awsm::Component::WIT::TokenType::Identifier,
+  #   "my-function",
+  #   line: 10,
+  #   column: 5
+  # )
   # puts token # => Identifier("my-function") at 10:5
   # ```
   struct Token
@@ -112,9 +125,22 @@ module Awsm::Component::WIT
     getter line : Int32
     getter column : Int32
 
+    # Creates a new `Token` with its lexical type, raw text value, and 1-based
+    # source location.
+    #
+    # - `type`: The `TokenType` classifying this token.
+    # - `value`: The lexeme text extracted from the WIT source.
+    # - `line`: The 1-based line number where the token begins.
+    # - `column`: The 1-based column number where the token begins.
     def initialize(@type : TokenType, @value : String, @line : Int32, @column : Int32)
     end
 
+    # Writes a human-readable representation of this token (including type,
+    # value, line, and column) to `io`.
+    #
+    # - `io`: The destination `IO` stream.
+    #
+    # Returns `nil`.
     def to_s(io : IO) : Nil
       io << @type.to_s << "(\"" << @value << "\") at " << @line << ":" << @column
     end

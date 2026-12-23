@@ -1,5 +1,6 @@
 require "./token"
 
+# WebAssembly Interface Types (WIT) lexer implementation.
 module Awsm::Component::WIT
   # Lexer for WIT (WebAssembly Interface Types) text format.
   #
@@ -26,7 +27,7 @@ module Awsm::Component::WIT
   #
   # ```
   # source = "interface example { greet: func(name: string) -> string; }"
-  # lexer = Lexer.new(source)
+  # lexer = Awsm::Component::WIT::Lexer.new(source)
   # tokens = lexer.tokenize
   # ```
   class Lexer
@@ -81,6 +82,9 @@ module Awsm::Component::WIT
       "tuple"  => TokenType::Tuple,
     }
 
+    # Initializes a new `Lexer` positioned at the start of `input`.
+    #
+    # - `input`: The WIT source text to tokenize.
     def initialize(@input : String)
       @bytes = @input.to_slice
       @ascii = @input.ascii_only?
@@ -205,13 +209,21 @@ module Awsm::Component::WIT
       @input[start_pos...@pos].strip
     end
 
-    # Get the next token from the input stream.
+    # Returns the next `Token` from the input stream.
     #
-    # This method advances through the source code character by character,
-    # identifying tokens based on the current character and lookahead.
-    # It skips whitespace and comments, returning the next meaningful token.
+    # Advances through the source code character by character, skipping
+    # horizontal whitespace and non-doc comments, and returning the next
+    # meaningful token. Raises `LexerError` if an unrecognized character is
+    # encountered.
     #
-    # Returns `Token` with type `EOF` when end of input is reached.
+    # Returns a `Token` with type `TokenType::EOF` once the end of input is
+    # reached.
+    #
+    # ```
+    # lexer = Awsm::Component::WIT::Lexer.new("interface demo {}")
+    # first = lexer.next_token
+    # first.type # => Awsm::Component::WIT::TokenType::Interface
+    # ```
     def next_token : Token
       loop do
         return Token.new(TokenType::EOF, "", @line, @column) unless @current_char
@@ -339,13 +351,18 @@ module Awsm::Component::WIT
       end
     end
 
-    # Tokenize the entire input source.
+    # Tokenizes the entire input source into an `Array(Token)`.
     #
-    # Repeatedly calls `next_token` until EOF is reached, collecting
-    # all tokens into an array. This is convenient for batch processing
-    # or when you need to inspect all tokens before parsing.
+    # Repeatedly calls `#next_token` until `TokenType::EOF` is reached,
+    # collecting every token into an array. Raises `LexerError` if invalid
+    # syntax is encountered.
     #
-    # Returns an array of tokens including the final EOF token.
+    # Returns an `Array(Token)` ending with a `TokenType::EOF` token.
+    #
+    # ```
+    # tokens = Awsm::Component::WIT::Lexer.new("world app {}").tokenize
+    # tokens.last.type # => Awsm::Component::WIT::TokenType::EOF
+    # ```
     def tokenize : Array(Token)
       tokens = Array(Token).new(Math.max(@len // 4, 16))
       loop do
@@ -357,10 +374,19 @@ module Awsm::Component::WIT
     end
   end
 
-  # Raised when the lexer encounters invalid syntax.
+  # Raised when `Lexer` encounters invalid or unexpected characters in WIT
+  # source code.
   #
-  # This exception includes position information (line and column)
-  # to help identify where the error occurred in the source code.
+  # Error messages include 1-based line and column coordinates to help locate
+  # the offending character.
+  #
+  # ```
+  # begin
+  #   Awsm::Component::WIT::Lexer.new("$invalid").tokenize
+  # rescue ex : Awsm::Component::WIT::LexerError
+  #   puts ex.message
+  # end
+  # ```
   class LexerError < Exception
   end
 end

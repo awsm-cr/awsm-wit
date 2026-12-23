@@ -1,5 +1,6 @@
 require "./ast"
 
+# WebAssembly Interface Types (WIT) AST pretty-printer.
 module Awsm::Component::WIT
   # Printer for WIT (WebAssembly Interface Types) text format.
   #
@@ -10,18 +11,18 @@ module Awsm::Component::WIT
   #
   # ```
   # # Build an AST
-  # document = AST::Document.new
-  # document.package = AST::Package.new("example", "demo", "0.1.0")
-  # interface = AST::Interface.new("greeter")
-  # interface.items << AST::Function.new(
+  # document = Awsm::Component::WIT::AST::Document.new
+  # document.package = Awsm::Component::WIT::AST::Package.new("example", "demo", "0.1.0")
+  # interface = Awsm::Component::WIT::AST::Interface.new("greeter")
+  # interface.items << Awsm::Component::WIT::AST::Function.new(
   #   "greet",
-  #   params: [AST::Param.new("name", AST::PrimitiveType::String)],
-  #   results: [AST::PrimitiveType::String]
+  #   params: [Awsm::Component::WIT::AST::Param.new("name", Awsm::Component::WIT::AST::PrimitiveType::String)],
+  #   results: [Awsm::Component::WIT::AST::PrimitiveType::String]
   # )
   # document.items << interface
   #
   # # Print to WIT format
-  # printer = Printer.new
+  # printer = Awsm::Component::WIT::Printer.new
   # wit_source = printer.print(document)
   # ```
   #
@@ -31,11 +32,29 @@ module Awsm::Component::WIT
     @indent_level : Int32
     @indent_string : String
 
+    # Initializes a new `Printer` with the given indentation string.
+    #
+    # - `indent_string`: String repeated for each nesting level (defaults to two spaces `"  "`).
     def initialize(@indent_string = "  ")
       @indent_level = 0
     end
 
-    # Generate WIT text from a document
+    # Formats an `AST::Document` into WIT source text.
+    #
+    # Emits the optional package declaration followed by all top-level items
+    # separated by blank lines, preserving documentation comments and nested
+    # indentation.
+    #
+    # - `doc`: The `AST::Document` to format.
+    #
+    # Returns the formatted WIT source `String`.
+    #
+    # ```
+    # doc = Awsm::Component::WIT::AST::Document.new(
+    #   package: Awsm::Component::WIT::AST::Package.new("example", "demo", "0.1.0")
+    # )
+    # Awsm::Component::WIT::Printer.new.print(doc) # => "package example:demo@0.1.0;\n\n"
+    # ```
     def print(doc : AST::Document) : String
       String.build do |io|
         # Print package if present

@@ -2,7 +2,22 @@ require "./token"
 require "./lexer"
 require "./ast"
 
+# WebAssembly Interface Types (WIT) recursive-descent parser.
 module Awsm::Component::WIT
+  # Raised when `Parser` encounters an unexpected token or malformed WIT
+  # grammar construct.
+  #
+  # Error messages include the expected and actual token types along with
+  # source line and column information when available.
+  #
+  # ```
+  # begin
+  #   tokens = Awsm::Component::WIT::Lexer.new("interface {}").tokenize
+  #   Awsm::Component::WIT::Parser.new(tokens).parse
+  # rescue ex : Awsm::Component::WIT::ParseError
+  #   puts ex.message
+  # end
+  # ```
   class ParseError < Exception
   end
 
@@ -15,18 +30,18 @@ module Awsm::Component::WIT
   # ## Usage
   #
   # ```
-  # source = File.read("example.wit")
-  # lexer = Lexer.new(source)
+  # source = "interface example { greet: func(name: string) -> string; }"
+  # lexer = Awsm::Component::WIT::Lexer.new(source)
   # tokens = lexer.tokenize
-  # parser = Parser.new(tokens)
+  # parser = Awsm::Component::WIT::Parser.new(tokens)
   # document = parser.parse
   #
   # # Access parsed elements
   # document.items.each do |item|
   #   case item
-  #   when AST::Interface
+  #   when Awsm::Component::WIT::AST::Interface
   #     puts "Interface: #{item.name}"
-  #   when AST::World
+  #   when Awsm::Component::WIT::AST::World
   #     puts "World: #{item.name}"
   #   end
   # end
@@ -41,13 +56,29 @@ module Awsm::Component::WIT
     @pos : Int32
     @current : Token
 
+    # Initializes a new `Parser` over a non-empty token stream produced by
+    # `Lexer#tokenize`.
+    #
+    # - `tokens`: The `Array(Token)` to parse (typically ending with `TokenType::EOF`).
     def initialize(tokens : Array(Token))
       @tokens = tokens
       @pos = 0
       @current = @tokens[0]
     end
 
-    # Parse a WIT document
+    # Parses the token stream into a top-level `AST::Document`.
+    #
+    # Reads an optional package declaration followed by all top-level items
+    # (interfaces, worlds, and use statements) until `TokenType::EOF`. Raises
+    # `ParseError` on invalid syntax.
+    #
+    # Returns the parsed `AST::Document`.
+    #
+    # ```
+    # tokens = Awsm::Component::WIT::Lexer.new("package demo:app@0.1.0;").tokenize
+    # doc = Awsm::Component::WIT::Parser.new(tokens).parse
+    # doc.package.try(&.name) # => "app"
+    # ```
     def parse : AST::Document
       doc = AST::Document.new
 
