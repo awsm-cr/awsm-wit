@@ -31,6 +31,9 @@ module Awsm::Component::WIT
   # ```
   class Lexer
     @input : String
+    @bytes : Bytes
+    @ascii : Bool
+    @len : Int32
     @pos : Int32
     @line : Int32
     @column : Int32
@@ -79,13 +82,17 @@ module Awsm::Component::WIT
     }
 
     def initialize(@input : String)
+      @bytes = @input.to_slice
+      @ascii = @input.ascii_only?
+      @len = @ascii ? @bytes.size : @input.size
       @pos = 0
       @line = 1
       @column = 1
-      @current_char = @input.size > 0 ? @input[0] : nil
+      @current_char = @len > 0 ? (@ascii ? @bytes.unsafe_fetch(0).unsafe_chr : @input[0]) : nil
     end
 
-    # Advance to the next character
+    # Advance to the next character (O(1) byte load for ASCII)
+    @[AlwaysInline]
     private def advance : Nil
       return unless @current_char
 
@@ -97,13 +104,22 @@ module Awsm::Component::WIT
       end
 
       @pos += 1
-      @current_char = @pos < @input.size ? @input[@pos] : nil
+      @current_char = if @pos < @len
+                        @ascii ? @bytes.unsafe_fetch(@pos).unsafe_chr : @input[@pos]
+                      else
+                        nil
+                      end
     end
 
-    # Peek at the next character without advancing
+    # Peek at the next character without advancing (O(1) byte load for ASCII)
+    @[AlwaysInline]
     private def peek(offset : Int32 = 1) : Char?
       peek_pos = @pos + offset
-      peek_pos < @input.size ? @input[peek_pos] : nil
+      if peek_pos < @len
+        @ascii ? @bytes.unsafe_fetch(peek_pos).unsafe_chr : @input[peek_pos]
+      else
+        nil
+      end
     end
 
     # Skip whitespace (but not newlines, they can be significant in WIT)
