@@ -113,72 +113,46 @@ module Awsm::Component::WIT
       end
     end
 
-    # Read an identifier or keyword
-    # WIT identifiers are kebab-case: word-word-word
-    # Each word starts with a letter and contains only letters/digits
-    # Words are all lowercase or all UPPERCASE
+    # Read an identifier or keyword (zero-builder substring slicing)
     private def read_identifier : String
       start_pos = @pos
-      result = String.build do |str|
-        # Read first word
-        str << read_word
-
-        # Read additional words separated by single hyphens
-        while @current_char == '-' && peek && peek.not_nil!.ascii_letter?
-          # Make sure it's not a double hyphen
-          if peek == '-'
-            break
-          end
-          str << '-'
-          advance # skip the hyphen
-          str << read_word
-        end
+      skip_word
+      while @current_char == '-' && (nxt = peek) && nxt.ascii_letter?
+        advance # skip '-'
+        skip_word
       end
-
-      result
+      @input[start_pos...@pos]
     end
 
-    # Read a single word (all lowercase or all UPPERCASE, starting with letter)
-    private def read_word : String
-      String.build do |str|
-        # First character must be a letter
-        if @current_char && @current_char.not_nil!.ascii_letter?
-          str << @current_char.not_nil!
-          advance
-        end
-
-        # Rest can be letters or digits
-        while @current_char && (@current_char.not_nil!.ascii_letter? || @current_char.not_nil!.ascii_number?)
-          str << @current_char.not_nil!
-          advance
-        end
+    # Advance across a single word (letter followed by letters/digits)
+    private def skip_word : Nil
+      if (ch = @current_char) && ch.ascii_letter?
+        advance
+      end
+      while (ch = @current_char) && (ch.ascii_letter? || ch.ascii_number?)
+        advance
       end
     end
 
-    # Read a number
+    # Read a number (zero-builder substring slicing)
     private def read_number : String
-      String.build do |str|
-        while @current_char && @current_char.not_nil!.ascii_number?
-          str << @current_char.not_nil!
-          advance
-        end
+      start_pos = @pos
+      while (ch = @current_char) && ch.ascii_number?
+        advance
       end
+      @input[start_pos...@pos]
     end
 
     # Read a doc comment (///)
     private def read_doc_comment : String
-      String.build do |str|
-        # Skip the ///
-        advance # /
-        advance # /
-        advance # /
-
-        # Read until end of line
-        while @current_char && @current_char != '\n'
-          str << @current_char.not_nil!
-          advance
-        end
-      end.strip
+      advance # /
+      advance # /
+      advance # /
+      start_pos = @pos
+      while (ch = @current_char) && ch != '\n'
+        advance
+      end
+      @input[start_pos...@pos].strip
     end
 
     # Get the next token from the input stream.
