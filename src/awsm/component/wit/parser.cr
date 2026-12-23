@@ -396,13 +396,40 @@ module Awsm::Component::WIT
       AST::TypeDef.new(name, AST::ResourceType.new(methods), doc)
     end
 
-    # Parse a resource method
+    # Parse a resource method (constructor, static, or instance method, sync or async)
     private def parse_resource_method : AST::ResourceMethod?
       method_doc = collect_doc_comments
 
-      # TODO: Handle constructor and static methods
+      if current_type.identifier? && @current.value == "constructor"
+        advance
+        consume(TokenType::LParen)
+        params = parse_params
+        consume(TokenType::RParen)
+        consume(TokenType::Semicolon)
+        return AST::ResourceMethod.new(
+          AST::ResourceMethod::Kind::Constructor,
+          "constructor",
+          params,
+          [] of AST::Type,
+          method_doc
+        )
+      end
+
       method_name = consume(TokenType::Identifier).value
       consume(TokenType::Colon)
+
+      kind = AST::ResourceMethod::Kind::Method
+      if current_type.identifier? && @current.value == "static"
+        kind = AST::ResourceMethod::Kind::Static
+        advance
+      end
+
+      is_async = false
+      if current_type.async?
+        is_async = true
+        advance
+      end
+
       consume(TokenType::Func)
       consume(TokenType::LParen)
 
@@ -418,11 +445,12 @@ module Awsm::Component::WIT
       consume(TokenType::Semicolon)
 
       AST::ResourceMethod.new(
-        AST::ResourceMethod::Kind::Method,
+        kind,
         method_name,
         params,
         results,
-        method_doc
+        method_doc,
+        is_async
       )
     end
 

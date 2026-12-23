@@ -291,9 +291,9 @@ module Awsm::Component::WIT
       when .constructor?
         io << "constructor("
       when .static?
-        io << "static " << method.name << "("
+        io << method.name << ": static " << (method.is_async? ? "async func(" : "func(")
       when .method?
-        io << method.name << "("
+        io << method.name << ": " << (method.is_async? ? "async func(" : "func(")
       end
 
       method.params.each_with_index do |param, index|
