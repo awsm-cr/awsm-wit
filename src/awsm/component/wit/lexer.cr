@@ -313,7 +313,7 @@ module Awsm::Component::WIT
     #
     # Returns an array of tokens including the final EOF token.
     def tokenize : Array(Token)
-      tokens = [] of Token
+      tokens = Array(Token).new(Math.max(@len // 4, 16))
       loop do
         token = next_token
         tokens << token
