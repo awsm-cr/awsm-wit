@@ -129,8 +129,20 @@ module Awsm::Component::WIT
       end
     end
 
-    # Read an identifier or keyword (zero-builder substring slicing)
+    # Read an identifier or keyword (zero-builder substring slicing + fast ASCII byte loop)
     private def read_identifier : String
+      if @ascii
+        start_pos = @pos
+        skip_word_ascii
+        while @pos < @len && @bytes.unsafe_fetch(@pos) == 0x2D_u8 && @pos + 1 < @len && ascii_letter?(@bytes.unsafe_fetch(@pos + 1))
+          @pos += 1
+          @column += 1
+          skip_word_ascii
+        end
+        @current_char = @pos < @len ? @bytes.unsafe_fetch(@pos).unsafe_chr : nil
+        return @input.byte_slice(start_pos, @pos - start_pos)
+      end
+
       start_pos = @pos
       skip_word
       while @current_char == '-' && (nxt = peek) && nxt.ascii_letter?
@@ -138,6 +150,28 @@ module Awsm::Component::WIT
         skip_word
       end
       @input[start_pos...@pos]
+    end
+
+    @[AlwaysInline]
+    private def ascii_letter?(b : UInt8) : Bool
+      (b >= 0x61_u8 && b <= 0x7A_u8) || (b >= 0x41_u8 && b <= 0x5A_u8)
+    end
+
+    @[AlwaysInline]
+    private def ascii_alnum?(b : UInt8) : Bool
+      (b >= 0x61_u8 && b <= 0x7A_u8) || (b >= 0x41_u8 && b <= 0x5A_u8) || (b >= 0x30_u8 && b <= 0x39_u8)
+    end
+
+    @[AlwaysInline]
+    private def skip_word_ascii : Nil
+      if @pos < @len && ascii_letter?(@bytes.unsafe_fetch(@pos))
+        @pos += 1
+        @column += 1
+      end
+      while @pos < @len && ascii_alnum?(@bytes.unsafe_fetch(@pos))
+        @pos += 1
+        @column += 1
+      end
     end
 
     # Advance across a single word (letter followed by letters/digits)
