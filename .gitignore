@@ -6,3 +6,6 @@
 shard.lock
 spec/fixtures/
 shard.override.yml
+/wit_runner
+/conformance/.work/
+__pycache__/
