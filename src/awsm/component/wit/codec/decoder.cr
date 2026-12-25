@@ -53,7 +53,11 @@ module Awsm::Component::WIT
       end
       root = @root.not_nil!
       packages = @foreign.dup
-      fail("package `#{root.name}` imports from itself") if packages.has_key?(root.name)
+      # A world that was encoded alone refers to interfaces of its own package.
+      packages.delete(root.name).try &.interfaces.each do |name, interface|
+        fail("`#{interface.id}` is used before it is defined") if root.interfaces.has_key?(name)
+        root.interfaces[name] = interface
+      end
       packages[root.name] = root
       Resolution.new(sort(packages), root)
     end

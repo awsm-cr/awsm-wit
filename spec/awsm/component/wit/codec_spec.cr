@@ -85,6 +85,23 @@ describe WIT::Encoder do
     Validator.validate(component).type.exports.size.should eq 2
   end
 
+  it "encodes a single world" do
+    world = WIT.parse(<<-WIT).world
+      package a:b;
+      interface other { f: func(); }
+      interface log { type line = string; write: func(line: line); }
+      world app { import log; export run: func(); }
+      WIT
+    component = WIT::Encoder.component(world)
+    component.exports.map(&.name.name).should eq ["app"]
+    decoded = WIT::Decoder.decode(WIT::Encoder.encode(world))
+    decoded.root.interfaces.keys.should eq ["log"]
+    decoded.world.exports.keys.should eq ["run"]
+    expect_raises(WIT::ResolutionError, "nested namespaces") do
+      WIT::Encoder.encode(WIT.parse("package a:b:c; world w {}").world)
+    end
+  end
+
   it "puts getters before setters" do
     package = WIT.parse("package a:b; interface i { p: set(value: u8); p: get() -> u8; } world w { export p: set(value: u8); export p: get() -> u8; }").root
     WIT::Decoder.decode(WIT::Encoder.encode(package)).world.exports.keys.should eq ["[get]p", "[set]p"]

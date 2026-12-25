@@ -24,20 +24,38 @@ module Awsm::Component::WIT
 
     # The component that stands for a package.
     def self.component(package : Package) : Syntax::Component
-      if package.name.namespace.includes?(':') || package.name.name.includes?('/')
-        raise ResolutionError.new("package `#{package.name}` cannot be encoded: components do not support nested namespaces and packages")
-      end
+      check_name(package.name)
       component = Syntax::Component.new
-      add = ->(name : String, type : ScopeEncoder) do
-        # Each export introduces another type.
-        index = 2_u32 * component.exports.size
-        component << Syntax::TypeDef.new(type.finish)
-        component << Syntax::Export.new(Syntax::ExternName.new(name), Syntax::SortIndex.new(Syntax::Sort::Type, index), nil)
-      end
-      interfaces(package).each { |name, interface| add.call(name, ScopeEncoder.interface(interface)) }
-      package.worlds.each { |name, world| add.call(name, ScopeEncoder.world(world)) }
+      interfaces(package).each { |name, interface| add(component, name, ScopeEncoder.interface(interface)) }
+      package.worlds.each { |name, world| add(component, name, ScopeEncoder.world(world)) }
       component << Syntax::CustomSection.new(PackageDocs::SECTION, PackageDocs.encode(package))
       component
+    end
+
+    # Encodes a single world, without documentation. The component exports the
+    # type of the world by its name, as the encoded package does.
+    def self.encode(world : World) : Bytes
+      Component::Binary::Encoder.encode(component(world))
+    end
+
+    # The component that stands for a single world.
+    def self.component(world : World) : Syntax::Component
+      check_name(world.package)
+      component = Syntax::Component.new
+      add(component, world.name, ScopeEncoder.world(world))
+      component
+    end
+
+    private def self.add(component : Syntax::Component, name : String, type : ScopeEncoder) : Nil
+      # Each export introduces another type.
+      index = 2_u32 * component.exports.size
+      component << Syntax::TypeDef.new(type.finish)
+      component << Syntax::Export.new(Syntax::ExternName.new(name), Syntax::SortIndex.new(Syntax::Sort::Type, index), nil)
+    end
+
+    private def self.check_name(package : PackageName) : Nil
+      return unless package.namespace.includes?(':') || package.name.includes?('/')
+      raise ResolutionError.new("package `#{package}` cannot be encoded: components do not support nested namespaces and packages")
     end
 
     # Decoders need to know an interface before others that use it.
