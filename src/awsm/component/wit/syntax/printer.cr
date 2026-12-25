@@ -12,6 +12,7 @@ module Awsm::Component::WIT
   # # }
   # ```
   class Printer
+    # Prints a file that was parsed, but not resolved.
     def self.print(file : AST::File) : String
       String.build { |io| print(file, io) }
     end

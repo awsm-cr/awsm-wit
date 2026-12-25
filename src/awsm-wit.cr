@@ -33,5 +33,12 @@ require "./awsm/component/wit/loader"
 module Awsm
   # The WebAssembly Component Model.
   module Component
+    # WebAssembly Interface Types, the language that describes components.
+    #
+    # `.load` and `.parse` read and resolve packages, `Printer` writes them as text,
+    # and `Encoder` and `Decoder` convert them to components and back. `Parser` only
+    # reads the syntax of a file.
+    module WIT
+    end
   end
 end

@@ -62,10 +62,12 @@ module Awsm::Component::WIT
     end
   end
 
+  # A parameter of a function.
   record Param, name : String, type : Type
 
   # A function, including methods, static functions and constructors.
   class Function
+    # What a function belongs to and how it is called.
     enum Kind
       Freestanding
       Method
@@ -177,6 +179,7 @@ module Awsm::Component::WIT
     def_equals_and_hash object_id
   end
 
+  # The interfaces and worlds of a package.
   class Package
     getter name : PackageName
     getter docs : String?

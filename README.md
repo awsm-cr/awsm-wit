@@ -1,8 +1,5 @@
 # awsm-wit
 
-> [!WARNING]
-> **Experimental.** It does **not** yet parse the official WASI WIT packages, and some inputs make the parser loop forever.
-
 [![CI](https://github.com/awsm-cr/awsm-wit/actions/workflows/ci.yml/badge.svg)](https://github.com/awsm-cr/awsm-wit/actions/workflows/ci.yml)
 
 [WIT](https://github.com/WebAssembly/component-model/blob/5a1a972d35f3583bc818577cf787ecf21f8bc0a2/design/mvp/WIT.md) in pure Crystal: parses, resolves and prints packages, and converts them from and to WebAssembly components.

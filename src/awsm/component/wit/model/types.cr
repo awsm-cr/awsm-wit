@@ -21,6 +21,7 @@ module Awsm::Component::WIT
     def_equals_and_hash @element, @length
   end
 
+  # A map. Only some primitives can be keys.
   class MapType
     getter key : Primitive
     getter value : Type
@@ -31,6 +32,7 @@ module Awsm::Component::WIT
     def_equals_and_hash @key, @value
   end
 
+  # An option.
   class OptionType
     getter payload : Type
 
@@ -40,6 +42,7 @@ module Awsm::Component::WIT
     def_equals_and_hash @payload
   end
 
+  # A result, of which each case may lack a payload.
   class ResultType
     getter ok : Type?
     getter error : Type?
@@ -50,6 +53,7 @@ module Awsm::Component::WIT
     def_equals_and_hash @ok, @error
   end
 
+  # A tuple.
   class TupleType
     getter types : Array(Type)
 
@@ -59,6 +63,7 @@ module Awsm::Component::WIT
     def_equals_and_hash @types
   end
 
+  # A stream; one without element type only tells how many there were.
   class StreamType
     getter element : Type?
 
@@ -68,6 +73,7 @@ module Awsm::Component::WIT
     def_equals_and_hash @element
   end
 
+  # A future; one without element type only tells that it is complete.
   class FutureType
     getter element : Type?
 
@@ -98,20 +104,35 @@ module Awsm::Component::WIT
     def_equals_and_hash @resource
   end
 
+  # A field of a record, or a case of a union.
   record Field, name : String, type : Type, docs : String? = nil
+
+  # A case of a variant, with the type of its payload if it has one.
   record Case, name : String, type : Type? = nil, docs : String? = nil
+
+  # A case of an enum, or one of several flags.
   record Label, name : String, docs : String? = nil
 
-  # What a name stands for. A `Type` makes it an alias.
+  # The definition of a record.
   record RecordType, fields : Array(Field)
+
+  # The definition of a variant.
   record VariantType, cases : Array(Case)
 
   # A variant whose cases can be told apart by the type of their payload.
   record UnionType, cases : Array(Field)
+
+  # The definition of an enum.
   record EnumType, cases : Array(Label)
+
+  # The definition of flags, any number of which can be set.
   record FlagsType, flags : Array(Label)
+
+  # The definition of a resource. Its functions are those of the interface or
+  # world.
   record ResourceType
 
+  # What a name stands for. A `Type` makes it an alias.
   alias Definition = Type | RecordType | VariantType | UnionType | EnumType | FlagsType | ResourceType
 
   # :nodoc:

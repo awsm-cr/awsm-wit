@@ -43,6 +43,7 @@ module Awsm::Component::WIT
 
   # The definitions of a WIT file as written.
   module AST
+    # A name and where it is written.
     record Identifier, name : String, position : Position do
       def to_s(io : IO) : Nil
         io << name
@@ -55,8 +56,10 @@ module Awsm::Component::WIT
     # A builtin type without parameters.
     alias Primitive = ::Awsm::Component::AST::Primitive
 
+    # Any type where one is used. An identifier refers to a named type.
     alias Type = Primitive | Identifier | ListType | MapType | OptionType | ResultType | TupleType | StreamType | FutureType | HandleType
 
+    # `list<element>` or `list<element, length>`.
     class ListType
       getter element : Type
       getter length : UInt32?
@@ -65,6 +68,7 @@ module Awsm::Component::WIT
       end
     end
 
+    # `map<key, value>`.
     class MapType
       getter key : Primitive
       getter value : Type
@@ -73,6 +77,7 @@ module Awsm::Component::WIT
       end
     end
 
+    # `option<payload>`.
     class OptionType
       getter payload : Type
 
@@ -80,6 +85,7 @@ module Awsm::Component::WIT
       end
     end
 
+    # `result`, `result<ok>`, `result<_, error>` or `result<ok, error>`.
     class ResultType
       getter ok : Type?
       getter error : Type?
@@ -88,6 +94,7 @@ module Awsm::Component::WIT
       end
     end
 
+    # `tuple<type, type>`.
     class TupleType
       getter types : Array(Type)
 
@@ -95,6 +102,7 @@ module Awsm::Component::WIT
       end
     end
 
+    # `stream` or `stream<element>`.
     class StreamType
       getter element : Type?
 
@@ -102,6 +110,7 @@ module Awsm::Component::WIT
       end
     end
 
+    # `future` or `future<element>`.
     class FutureType
       getter element : Type?
 
@@ -118,23 +127,43 @@ module Awsm::Component::WIT
       end
     end
 
-    # Members of definitions. The cases of a union are fields.
+    # A field of a record, or a case of a union.
     record Field, name : Identifier, type : Type, docs : String?
+
+    # A case of a variant.
     record Case, name : Identifier, type : Type?, docs : String?
+
+    # A case of an enum, or one of several flags.
     record Label, name : Identifier, docs : String?
 
+    # `record name { field: type }`, without the name.
     record RecordDef, fields : Array(Field)
+
+    # `variant name { case(type) }`, without the name.
     record VariantDef, cases : Array(Case)
+
+    # `union name { case(type) }`, without the name.
     record UnionDef, cases : Array(Field)
+
+    # `enum name { case }`, without the name.
     record EnumDef, cases : Array(Label)
+
+    # `flags name { flag }`, without the name.
     record FlagsDef, flags : Array(Label)
+
+    # `resource name { ... }`, without the name.
     record ResourceDef, methods : Array(Function)
+
+    # What `type name = type` makes a name for.
     record AliasDef, type : Type
 
+    # What can be given a name.
     alias Definition = RecordDef | VariantDef | UnionDef | EnumDef | FlagsDef | ResourceDef | AliasDef
 
+    # The definition of a named type.
     record TypeDefinition, metadata : Metadata, name : Identifier, definition : Definition
 
+    # A parameter of a function.
     record Param, name : Identifier, type : Type
 
     # A function, method, static function or constructor. A constructor has the
@@ -142,6 +171,7 @@ module Awsm::Component::WIT
     record Function, metadata : Metadata, name : Identifier, params : Array(Param), result : Type?, async : Bool = false,
       accessor : Accessor = :none, static : Bool = false, constructor : Bool = false
 
+    # One name of a `use`, with the one that it gets instead, if any.
     record UseName, name : Identifier, alias : Identifier? do
       # The name that is introduced.
       def local : Identifier
@@ -154,13 +184,17 @@ module Awsm::Component::WIT
 
     # `use path as name` at the top of a file.
     record FileUse, metadata : Metadata, path : Path, alias : Identifier? do
+      # The name that is introduced.
       def local : Identifier
         self.alias || path.name
       end
     end
 
+    # What an interface consists of.
     alias InterfaceItem = Use | TypeDefinition | Function
 
+    # An interface. One that is written within a world has the name of the import or
+    # export.
     record Interface, metadata : Metadata, name : Identifier, items : Array(InterfaceItem)
 
     # An import or export of a world. A function has its own name; otherwise the
@@ -170,12 +204,16 @@ module Awsm::Component::WIT
     # `include path with { a as b }`.
     record Include, metadata : Metadata, path : Path, names : Array({Identifier, Identifier})
 
+    # What a world consists of.
     alias WorldItem = Use | TypeDefinition | Include | Extern
 
+    # A world.
     record World, metadata : Metadata, name : Identifier, items : Array(WorldItem)
 
+    # `package name;`, or the start of a nested package.
     record PackageDeclaration, metadata : Metadata, name : PackageName, position : Position
 
+    # What a package consists of.
     alias PackageItem = FileUse | Interface | World
 
     # `package name { ... }`.
