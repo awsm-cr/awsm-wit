@@ -108,7 +108,7 @@ describe WIT::Componentizer do
 
   it "removes the prefixes by which names were kept apart" do
     component = componentize("package a:b; world w { import get: func() -> u32; export run: func(); }", <<-WAT)
-      (module (import "$root" "$root#get" (func (result i32))) (func (export "$root#run")))
+      (module (import "$root" "$root!get" (func (result i32))) (func (export "$root#run")))
       WAT
     component.definitions.select(Awsm::Component::AST::CoreModule).size.should eq 1
     world_of(component).should contain "import get: func() -> u32"

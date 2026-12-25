@@ -79,6 +79,18 @@ describe WIT::Encoder do
     text.should contain "@external-id(\"id\")"
   end
 
+  # Tools take a type for the one that has a name otherwise.
+  it "does not give names to structures that are in use without" do
+    package = WIT.parse("package a:b; interface i { type inner = option<result>; type outcome = result; }").root
+    space = WIT::TypeSpace.new(package.interfaces["i"]) { |type, _| fail "#{type.name} is foreign" }
+    package.interfaces["i"].types.each_value { |type| space.named(type) }
+    bounds = space.declarations.compact_map do |declaration|
+      declaration.type.as?(AST::TypeExtern).try(&.bound.index) if declaration.is_a?(AST::ExportDecl)
+    end
+    space.declarations.count { |declaration| declaration.is_a?(AST::TypeDef) && declaration.type.is_a?(AST::ResultDef) }.should eq 2
+    bounds.should eq [1, 3]
+  end
+
   it "gives access to the component before it is encoded" do
     component = WIT::Encoder.component(WIT.parse("package a:b; interface i { f: func(); } world w {}").root)
     component.exports.map(&.name.name).should eq ["i", "w"]

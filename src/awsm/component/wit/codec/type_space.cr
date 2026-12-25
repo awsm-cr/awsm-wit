@@ -59,9 +59,13 @@ module Awsm::Component::WIT
       type(@owner.is_a?(World) ? Syntax::ImportDecl.new(name, extern) : Syntax::ExportDecl.new(name, extern))
     end
 
+    # What a name stands for. Structures are declared anew, since one that had no
+    # name before would keep having none where it is used.
     protected def define(definition : Definition) : Syntax::ValType
       case definition
-      in Type         then reference(definition)
+      in Primitive    then definition
+      in TypeDef      then named(definition)
+      in Type         then type(structure(definition))
       in ResourceType then raise ResolutionError.new("resources have no structure")
       in RecordType   then type(Syntax::RecordDef.new(fields(definition.fields)))
       in UnionType    then type(Syntax::UnionDef.new(fields(definition.cases)))

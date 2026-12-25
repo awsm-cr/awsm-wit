@@ -82,14 +82,16 @@ module Awsm::Component::WIT
   #
   # In Crystal the name by which a function is linked is also the one by which it
   # is imported or exported. To keep functions of several interfaces apart, and
-  # away from those of the C library, such names start with the module that a
-  # function is imported from, or with `$root` for exports of the world itself.
+  # away from those of the C library, names of imports start with their module and
+  # `!`. Exports of interfaces have a prefix in any case, and those of the world
+  # itself get `$root#`. As the prefixes end differently, an interface can be
+  # both imported and exported.
   module SymbolNames
     ROOT = "$root"
 
     def self.restore(mod : ::Awsm::AST::Module) : Nil
       mod.imports.map! do |import|
-        ::Awsm::AST::Import.new(import.module_name, import.name.lchop("#{import.module_name}#"), import.descriptor)
+        ::Awsm::AST::Import.new(import.module_name, import.name.lchop("#{import.module_name}!"), import.descriptor)
       end
       mod.exports.map! do |export|
         ::Awsm::AST::Export.new(restore_export(export.name), export.kind, export.index)
