@@ -21,6 +21,7 @@ jobs:
   test:
     name: Specs (ubuntu-latest${{ matrix.flags }})
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -36,6 +37,7 @@ jobs:
   format:
     name: Format check
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: crystal-lang/install-crystal@v1
@@ -46,6 +48,7 @@ jobs:
   conformance:
     name: Comparison with wasm-tools
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: crystal-lang/install-crystal@v1
