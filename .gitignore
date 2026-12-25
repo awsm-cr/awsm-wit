@@ -6,5 +6,6 @@
 shard.lock
 shard.override.yml
 /wit_runner
+/componentize
 /conformance/.work/
 __pycache__/

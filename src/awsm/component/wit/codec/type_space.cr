@@ -35,7 +35,7 @@ module Awsm::Component::WIT
       @named[type]? || (@named[type] = own?(type) ? declare(type) : @foreign.call(type, self))
     end
 
-    private def own?(type : TypeDef) : Bool
+    protected def own?(type : TypeDef) : Bool
       owner = type.owner
       owner.is_a?(World) || owner == @owner
     end
@@ -47,13 +47,19 @@ module Awsm::Component::WIT
                 reference = define(definition)
                 reference.is_a?(UInt32) ? reference : type(reference)
               end
+      introduce(type, bound)
+    end
+
+    # Gives a type its name, and returns the index of the result. `bound` is the
+    # index of its definition; a resource has none.
+    protected def introduce(type : TypeDef, bound : UInt32?) : UInt32
       name = Syntax::ExternName.new(type.name, external_id: type.metadata.external_id)
       extern = Syntax::TypeExtern.new(Syntax::TypeBound.new(bound))
       # A world does not export types.
       type(@owner.is_a?(World) ? Syntax::ImportDecl.new(name, extern) : Syntax::ExportDecl.new(name, extern))
     end
 
-    private def define(definition : Definition) : Syntax::ValType
+    protected def define(definition : Definition) : Syntax::ValType
       case definition
       in Type         then reference(definition)
       in ResourceType then raise ResolutionError.new("resources have no structure")

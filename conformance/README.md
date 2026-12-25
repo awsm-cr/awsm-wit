@@ -30,3 +30,19 @@ There is no list of known failures. Two components are excluded, `custom-page-si
 ## Runner
 
 `wit_runner.cr` answers jobs, one JSON object per line on stdin, with one line each. `{"path": ..., "features": [...]}` resolves a package and answers `{"packages": ...}`: interfaces and worlds by name, with every reference to a type written as `["name", interface, type]`. `run.py` brings the JSON of `wasm-tools` into the same form. A job can also name files to `write` the printed and to `encode` the binary package to. `{"print": ...}` only parses and prints a file. Errors are answered with `{"error": ...}`; anything else that is raised, and a runner that dies or hangs, counts as a failure.
+
+## Componentizer
+
+`componentize.py` compares the components that `WIT::Componentizer` makes with those of `wasm-tools component new`: both must be valid and have the same world and the same canonical definitions.
+
+```bash
+crystal build conformance/componentize.cr -o componentize
+python3 conformance/componentize.py ./componentize
+```
+
+| Group | Input |
+| --- | --- |
+| `cases` | The tests of `wit-component`, including modules that must be rejected |
+| `dummies` | A module for each world of these tests, with synchronous functions, callbacks, and neither |
+
+`UNSUPPORTED` in the script lists the tests that need what the componentizer does not support, with the error that each must be rejected with. Tests that link libraries are counted but not run.

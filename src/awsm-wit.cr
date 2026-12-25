@@ -28,6 +28,16 @@ require "./awsm/component/wit/codec/encoder"
 require "./awsm/component/wit/codec/type_decoder"
 require "./awsm/component/wit/codec/decoder"
 require "./awsm/component/wit/loader"
+require "./awsm/component/wit/componentize/module_metadata"
+require "./awsm/component/wit/componentize/guest_module"
+require "./awsm/component/wit/componentize/assembly"
+require "./awsm/component/wit/componentize/shim"
+require "./awsm/component/wit/componentize/adapter"
+require "./awsm/component/wit/componentize/world_types"
+require "./awsm/component/wit/componentize/intrinsics"
+require "./awsm/component/wit/componentize/import_scope"
+require "./awsm/component/wit/componentize/module_imports"
+require "./awsm/component/wit/componentize/componentizer"
 
 # WebAssembly in pure Crystal, made of the shards at https://github.com/awsm-cr.
 module Awsm
@@ -37,7 +47,8 @@ module Awsm
     #
     # `.load` and `.parse` read and resolve packages, `Printer` writes them as text,
     # and `Encoder` and `Decoder` convert them to components and back. `Parser` only
-    # reads the syntax of a file.
+    # reads the syntax of a file. `Componentizer` makes components from core modules
+    # that were written for a world.
     module WIT
     end
   end

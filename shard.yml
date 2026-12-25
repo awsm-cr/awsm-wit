@@ -13,5 +13,7 @@ dependencies:
     github: awsm-cr/awsm-component-validator
   awsm-component-wasm:
     github: awsm-cr/awsm-component-wasm
+  awsm-opt:
+    github: awsm-cr/awsm-opt
 
 license: MIT

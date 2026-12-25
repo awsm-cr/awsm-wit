@@ -121,18 +121,18 @@ module Awsm::Component::WIT
     end
 
     protected def items(world : World) : Nil
-      ordered(world.imports).each do |key, item|
+      ScopeEncoder.ordered(world.imports).each do |key, item|
         next @space.named(item) if item.is_a?(TypeDef)
         @space.declarations << Syntax::ImportDecl.new(*extern(key, item))
       end
-      ordered(world.exports).each do |key, item|
+      ScopeEncoder.ordered(world.exports).each do |key, item|
         next if item.is_a?(TypeDef)
         @space.declarations << Syntax::ExportDecl.new(*extern(key, item))
       end
     end
 
     # Components must have getters before their setters, which WIT leaves open.
-    private def ordered(items : Hash(String, T)) : Array({String, T}) forall T
+    def self.ordered(items : Hash(String, T)) : Array({String, T}) forall T
       ordered = {} of String => T
       items.each do |name, item|
         if name.includes?("[set]") && (getter = items[name.sub("[set]", "[get]")]?)
@@ -143,15 +143,18 @@ module Awsm::Component::WIT
       ordered.to_a
     end
 
+    # The name by which a component imports or exports something.
+    def self.name(key : String, item : InterfaceItem | Function) : Syntax::ExternName
+      id = item.interface.id if item.is_a?(InterfaceItem)
+      Syntax::ExternName.new(key, implements: id == key ? nil : id, external_id: item.metadata.external_id)
+    end
+
     private def extern(key : String, item : InterfaceItem | Function) : {Syntax::ExternName, Syntax::ExternType}
-      case item
-      in Function
-        {Syntax::ExternName.new(key, external_id: item.metadata.external_id), Syntax::FuncExtern.new(@space.function(item))}
-      in InterfaceItem
-        id = item.interface.id
-        name = Syntax::ExternName.new(key, implements: id == key ? nil : id, external_id: item.metadata.external_id)
-        {name, Syntax::InstanceExtern.new(instance(item.interface))}
-      end
+      type = case item
+             in Function      then Syntax::FuncExtern.new(@space.function(item))
+             in InterfaceItem then Syntax::InstanceExtern.new(instance(item.interface))
+             end
+      {ScopeEncoder.name(key, item), type}
     end
 
     # Declares an instance type, and returns its index.
@@ -161,7 +164,7 @@ module Awsm::Component::WIT
       end
       interface.types.each_value { |type| space.named(type) }
       if functions
-        ordered(interface.functions).each do |_, function|
+        ScopeEncoder.ordered(interface.functions).each do |_, function|
           name = Syntax::ExternName.new(function.name, external_id: function.metadata.external_id)
           space.declarations << Syntax::ExportDecl.new(name, Syntax::FuncExtern.new(space.function(function)))
         end

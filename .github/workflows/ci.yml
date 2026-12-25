@@ -60,3 +60,19 @@ jobs:
       - run: shards install
       - run: crystal build conformance/wit_runner.cr -o wit_runner
       - run: python3 conformance/run.py ./wit_runner
+
+  componentizer:
+    name: Comparison with wasm-tools component new
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: latest
+      - uses: bytecodealliance/actions/wasm-tools/setup@v1
+        with:
+          version: 1.264.0
+      - run: shards install
+      - run: crystal build conformance/componentize.cr -o componentize
+      - run: python3 conformance/componentize.py ./componentize

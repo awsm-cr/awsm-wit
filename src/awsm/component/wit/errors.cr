@@ -17,6 +17,11 @@ module Awsm::Component::WIT
   class ResolutionError < Error
   end
 
+  # A core module cannot be made into a component, since it does not fit the world
+  # that it was written for.
+  class ComponentizeError < Error
+  end
+
   # A place in a text, with lines and columns counted from 1.
   record Location, source : String, line : Int32, column : Int32 do
     def to_s(io : IO) : Nil
