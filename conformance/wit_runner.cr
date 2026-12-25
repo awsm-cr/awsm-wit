@@ -1,5 +1,5 @@
 require "json"
-require "awsm-wit"
+require "../src/awsm-wit"
 
 # Runs jobs given as lines of JSON, `{"path": ..., "features": [...] | null}`,
 # and answers each with a line: `{"packages": ...}` or `{"error": ...}`. With
