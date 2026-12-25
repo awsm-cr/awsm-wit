@@ -121,6 +121,8 @@ describe WIT::Resolution do
     "recursive interfaces"           => {"depends on itself", "interface i { use j.{t}; } interface j { use i.{t}; }"},
     "recursive packages"             => {"depends on itself", "interface i { use c:d/i.{t}; } package c:d { interface i { use a:b/i.{t}; } }"},
     "handles of other types"         => {"is not a resource", "interface i { type t = u8; f: func(a: borrow<t>); }"},
+    "streams of borrows"             => {"a `stream` cannot contain a borrowed handle", "interface i { resource r; f: func(s: stream<option<borrow<r>>>); }"},
+    "futures of borrows"             => {"a `future` cannot contain a borrowed handle", "interface i { resource r; type b = borrow<r>; f: func() -> future<b>; }"},
     "borrowed results"               => {"cannot return a borrowed handle", "interface i { resource r; f: func() -> borrow<r>; }"},
     "setters without getters"        => {"has no getter", "interface i { p: set(value: u8); }"},
     "gates of the future"            => {"needs a version", "@since(version = 1.0.0) interface i {}"},

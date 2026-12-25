@@ -23,10 +23,8 @@ module Awsm::Component::WIT
     def initialize(@name : String, @metadata : Metadata, @owner : Interface | World, @definition : Definition)
       @borrows = false
       depth = 0
-      TypeDef.each_name(@definition) do |type, handle|
-        depth = Math.max(depth, type.depth)
-        @borrows ||= handle ? handle.is_a?(BorrowType) : type.borrows?
-      end
+      TypeDef.each_name(@definition) { |type, _| depth = Math.max(depth, type.depth) }
+      @borrows = TypeDef.borrows?(@definition)
       @depth = depth + 1
       raise ResolutionError.new("type `#{@name}` is nested too deeply") if @depth >= MAX_DEPTH
     end
@@ -40,6 +38,14 @@ module Awsm::Component::WIT
       when OwnType, BorrowType then block.call(definition.resource, definition)
       else                          TypeWalk.each_part(definition) { |part| each_name(part, &block) }
       end
+    end
+
+    # :nodoc:
+    # Whether values of the type contain a borrowed handle.
+    def self.borrows?(definition : Definition) : Bool
+      found = false
+      each_name(definition) { |type, handle| found ||= handle ? handle.is_a?(BorrowType) : type.borrows? }
+      found
     end
 
     # The type that this one is another name for, or this one itself.

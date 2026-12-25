@@ -159,8 +159,8 @@ module Awsm::Component::WIT
       in AST::OptionType then OptionType.new(resolve(type.payload))
       in AST::ResultType then ResultType.new(resolve(type.ok), resolve(type.error))
       in AST::TupleType  then TupleType.new(type.types.map { |item| resolve(item).as(Type) })
-      in AST::StreamType then StreamType.new(resolve(type.element))
-      in AST::FutureType then FutureType.new(resolve(type.element))
+      in AST::StreamType then StreamType.new(sent(type.element, "stream"))
+      in AST::FutureType then FutureType.new(sent(type.element, "future"))
       in AST::Identifier
         named = find(type)
         named.resource? ? OwnType.new(named) : named
@@ -173,6 +173,14 @@ module Awsm::Component::WIT
 
     # :ditto:
     def resolve(type : Nil) : Nil
+    end
+
+    # The type of what a stream or future passes on, which may be long after the
+    # function that got it has returned. So nothing can be lent that way.
+    private def sent(element : AST::Type?, kind : String) : Type?
+      type = resolve(element)
+      raise ResolutionError.new("a `#{kind}` cannot contain a borrowed handle") if type && TypeDef.borrows?(type)
+      type
     end
 
     private def find(name : AST::Identifier) : TypeDef

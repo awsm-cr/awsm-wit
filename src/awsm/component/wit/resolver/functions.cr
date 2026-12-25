@@ -32,9 +32,12 @@ module Awsm::Component::WIT
       fail("only functions of resources can be static", function) if function.static && resource.nil?
       check_accessor(function)
       result = resource && kind.constructor? ? constructed(function, resource) : @scope.resolve(function.result)
-      fail("function `#{function.name}` cannot return a borrowed handle", function) if result && borrows?(result)
+      fail("function `#{function.name}` cannot return a borrowed handle", function) if result && TypeDef.borrows?(result)
       Function.new(kind.constructor? ? nil : function.name.name, function.metadata, params(function, kind.method? ? resource : nil), result,
         async: function.async, kind: kind, accessor: function.accessor, resource: resource)
+    rescue error : ResolutionError
+      raise error if error.location
+      fail(error.message || "invalid type", function)
     end
 
     private def params(function : AST::Function, receiver : TypeDef?) : Array(Param)
@@ -70,12 +73,6 @@ module Awsm::Component::WIT
         result = function.result
         fail("setter `#{function.name}` can only return a `result` without a value", function) unless result.nil? || (result.is_a?(AST::ResultType) && result.ok.nil?)
       end
-    end
-
-    private def borrows?(type : Type) : Bool
-      found = false
-      TypeDef.each_name(type) { |named, handle| found ||= handle ? handle.is_a?(BorrowType) : named.borrows? }
-      found
     end
   end
 end
