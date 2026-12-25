@@ -1,8 +1,7 @@
 module Awsm::Component::WIT
+  # :nodoc:
   # The declarations of a component or instance type that is being written, and
   # the indices of the types among them.
-  #
-  # :nodoc:
   class TypeSpace
     private alias Syntax = Component::AST
 

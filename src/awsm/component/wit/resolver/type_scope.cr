@@ -1,7 +1,6 @@
 module Awsm::Component::WIT
-  # The named types of an interface or world.
-  #
   # :nodoc:
+  # The named types of an interface or world.
   class TypeScope
     MAX_FLAGS = 32
 

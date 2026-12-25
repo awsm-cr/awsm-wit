@@ -1,7 +1,6 @@
 module Awsm::Component::WIT
-  # A named text.
-  #
   # :nodoc:
+  # A named text.
   class Source
     getter name : String
     getter text : String
@@ -16,9 +15,8 @@ module Awsm::Component::WIT
     end
   end
 
-  # A byte offset in a text.
-  #
   # :nodoc:
+  # A byte offset in a text.
   record Position, source : Source, offset : Int32 do
     def location : Location
       @source.location(@offset)

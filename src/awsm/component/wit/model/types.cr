@@ -114,9 +114,8 @@ module Awsm::Component::WIT
 
   alias Definition = Type | RecordType | VariantType | UnionType | EnumType | FlagsType | ResourceType
 
-  # Walks over and rebuilds types.
-  #
   # :nodoc:
+  # Walks over and rebuilds types.
   module TypeWalk
     extend self
 

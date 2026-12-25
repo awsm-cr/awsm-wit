@@ -28,3 +28,10 @@ require "./awsm/component/wit/codec/encoder"
 require "./awsm/component/wit/codec/type_decoder"
 require "./awsm/component/wit/codec/decoder"
 require "./awsm/component/wit/loader"
+
+# WebAssembly in pure Crystal, made of the shards at https://github.com/awsm-cr.
+module Awsm
+  # The WebAssembly Component Model.
+  module Component
+  end
+end

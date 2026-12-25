@@ -1,12 +1,11 @@
 require "json"
 
 module Awsm::Component::WIT
+  # :nodoc:
   # The custom section that has what types cannot express: documentation and
   # feature gates.
   #
   # The content is a version number and a JSON object that mirrors the package.
-  #
-  # :nodoc:
   module PackageDocs
     SECTION = "package-docs"
     VERSION = 1_u8

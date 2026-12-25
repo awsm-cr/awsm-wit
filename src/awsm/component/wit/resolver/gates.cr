@@ -1,7 +1,6 @@
 module Awsm::Component::WIT
-  # Decides which gated definitions of a package exist.
-  #
   # :nodoc:
+  # Decides which gated definitions of a package exist.
   class Gates
     @version : Semver::Version?
 

@@ -1,10 +1,9 @@
 module Awsm::Component::WIT
+  # :nodoc:
   # Adds the interfaces that the imports and exports of a world depend on.
   #
   # An interface that an export uses is exported too if the world says so, and
   # else imported. It cannot be both for the same export.
-  #
-  # :nodoc:
   class Elaboration
     # Interfaces that had to be imported for the sake of an export.
     @required = Set(Interface).new

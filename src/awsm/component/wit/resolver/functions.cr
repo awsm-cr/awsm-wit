@@ -1,7 +1,6 @@
 module Awsm::Component::WIT
-  # Resolves functions against the types around them.
-  #
   # :nodoc:
+  # Resolves functions against the types around them.
   class FunctionResolver
     def initialize(@scope : TypeScope, @gates : Gates)
     end

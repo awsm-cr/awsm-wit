@@ -1,7 +1,6 @@
 module Awsm::Component::WIT
-  # Adds what one world contains to another.
-  #
   # :nodoc:
+  # Adds what one world contains to another.
   class Inclusion
     @renames : Hash(String, String)
 

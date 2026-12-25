@@ -50,9 +50,8 @@ module Awsm::Component::WIT
     end
   end
 
-  # Writes the component type of an interface or world.
-  #
   # :nodoc:
+  # Writes the component type of an interface or world.
   class ScopeEncoder
     private alias Syntax = Component::AST
 

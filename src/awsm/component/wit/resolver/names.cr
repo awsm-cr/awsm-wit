@@ -1,7 +1,6 @@
 module Awsm::Component::WIT
-  # Names that must be unique even if case and hyphens are ignored.
-  #
   # :nodoc:
+  # Names that must be unique even if case and hyphens are ignored.
   class UniqueNames
     @names = {} of String => String
 
@@ -22,10 +21,9 @@ module Awsm::Component::WIT
     end
   end
 
+  # :nodoc:
   # Rules for the functions of an interface, or the imports or exports of a
   # world, taken together.
-  #
-  # :nodoc:
   module Accessors
     # Checks that every setter has a getter.
     def self.check(names : Enumerable(String), present : Hash(String, _)) : Nil

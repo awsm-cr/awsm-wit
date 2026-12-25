@@ -1,7 +1,6 @@
 module Awsm::Component::WIT
-  # Finds the named types that the types of a component stand for.
-  #
   # :nodoc:
+  # Finds the named types that the types of a component stand for.
   class TypeDecoder
     @values = {} of Types::ValueType => TypeDef
     @resources = {} of Types::ResourceType => TypeDef

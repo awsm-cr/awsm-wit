@@ -1,9 +1,8 @@
 module Awsm::Component::WIT
+  # :nodoc:
   # Splits a text into tokens on demand.
   #
   # Every token carries the comments before it, as its documentation.
-  #
-  # :nodoc:
   class Lexer
     private SYMBOLS = "=,:;(){}<>*/.@"
 
@@ -215,9 +214,8 @@ module Awsm::Component::WIT
     end
   end
 
-  # Makes documentation from comments.
-  #
   # :nodoc:
+  # Makes documentation from comments.
   module Documentation
     # The text of consecutive comments without their delimiters, or nil if there
     # is none.

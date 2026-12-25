@@ -25,9 +25,8 @@ module Awsm::Component::WIT
     Loader.new(features).load(Path[path], dependencies.map { |dependency| Path[dependency] }.to_a)
   end
 
-  # Finds the files that packages are made of.
-  #
   # :nodoc:
+  # Finds the files that packages are made of.
   class Loader
     private COMPONENTS = {".wasm", ".wat"}
 

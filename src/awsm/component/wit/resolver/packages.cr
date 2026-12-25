@@ -1,7 +1,6 @@
 module Awsm::Component::WIT
-  # An interface or world that is still to be resolved, or was.
-  #
   # :nodoc:
+  # An interface or world that is still to be resolved, or was.
   class Declaration
     getter item : AST::Interface | AST::World
     getter file : FileScope
@@ -46,16 +45,14 @@ module Awsm::Component::WIT
     def_equals_and_hash object_id
   end
 
-  # The names that `use` introduces in a file or block of a package.
-  #
   # :nodoc:
+  # The names that `use` introduces in a file or block of a package.
   class FileScope
     getter uses = {} of String => AST::FileUse
   end
 
-  # The unresolved content of a package.
-  #
   # :nodoc:
+  # The unresolved content of a package.
   class PackageSource
     getter name : PackageName
     getter position : Position
@@ -102,9 +99,8 @@ module Awsm::Component::WIT
     def_equals_and_hash object_id
   end
 
-  # All packages that take part in a resolution.
-  #
   # :nodoc:
+  # All packages that take part in a resolution.
   class PackageSet
     getter packages = {} of PackageName => PackageSource
 

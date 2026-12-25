@@ -1,7 +1,6 @@
 module Awsm::Component::WIT
-  # Orders things so that each comes after those it depends on.
-  #
   # :nodoc:
+  # Orders things so that each comes after those it depends on.
   module Ordering
     # `cycle` is called for something that depends on itself and must raise.
     #

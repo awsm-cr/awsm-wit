@@ -1,7 +1,6 @@
 module Awsm::Component::WIT
-  # Resolves the references within and between packages.
-  #
   # :nodoc:
+  # Resolves the references within and between packages.
   class Resolver
     # Bounds what small inputs with many worlds or long chains can expand to.
     MAX_WORLD_ITEMS     = 1_000_000

@@ -1,7 +1,6 @@
 module Awsm::Component::WIT
-  # Writes resolved packages down as syntax trees.
-  #
   # :nodoc:
+  # Writes resolved packages down as syntax trees.
   class SyntaxBuilder
     # A file with a package, and further packages nested in it. The name is where
     # errors will be said to be.

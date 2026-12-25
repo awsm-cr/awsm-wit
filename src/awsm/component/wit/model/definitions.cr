@@ -12,9 +12,8 @@ module Awsm::Component::WIT
     # Whether values contain a borrowed handle.
     getter? borrows : Bool
 
-    # Number of named types on the longest path through the definition.
-    #
     # :nodoc:
+    # Number of named types on the longest path through the definition.
     getter depth : Int32
 
     # :nodoc:
@@ -32,10 +31,9 @@ module Awsm::Component::WIT
       raise ResolutionError.new("type `#{@name}` is nested too deeply") if @depth >= MAX_DEPTH
     end
 
+    # :nodoc:
     # Yields the named types that a definition mentions, along with the handle
     # type if a name is used in one.
-    #
-    # :nodoc:
     def self.each_name(definition : Definition, &block : TypeDef, OwnType | BorrowType | Nil ->) : Nil
       case definition
       when TypeDef             then block.call(definition, nil)

@@ -1,7 +1,6 @@
 module Awsm::Component::WIT
-  # Checks that a value tells which case of a union it belongs to.
-  #
   # :nodoc:
+  # Checks that a value tells which case of a union it belongs to.
   module UnionCases
     # What dynamically typed languages can represent a value by. Handles have a
     # kind of their own, for each resource.
