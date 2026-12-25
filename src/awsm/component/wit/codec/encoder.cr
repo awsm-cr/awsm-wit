@@ -47,8 +47,8 @@ module Awsm::Component::WIT
     end
 
     private def self.add(component : Syntax::Component, name : String, type : ScopeEncoder) : Nil
-      # Each export introduces another type.
-      index = 2_u32 * component.exports.size
+      # So far there are only types and their exports, each of which is another type.
+      index = component.definitions.size.to_u32
       component << Syntax::TypeDef.new(type.finish)
       component << Syntax::Export.new(Syntax::ExternName.new(name), Syntax::SortIndex.new(Syntax::Sort::Type, index), nil)
     end
