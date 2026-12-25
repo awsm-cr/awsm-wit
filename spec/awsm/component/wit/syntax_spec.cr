@@ -88,6 +88,10 @@ EVERYTHING = <<-'WIT'
   WIT
 
 describe WIT::Parser do
+  it "allows space before a version" do
+    WIT.parse("package a:b@ // newest\n  1.0.0; interface c {}").packages.keys.map(&.to_s).should contain("a:b@1.0.0")
+  end
+
   it "reads the whole grammar" do
     file = WIT::Parser.parse(EVERYTHING)
     file.package.not_nil!.name.to_s.should eq "example:everything@1.2.3-rc.1+build"

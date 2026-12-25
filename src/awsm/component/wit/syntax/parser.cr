@@ -139,10 +139,7 @@ module Awsm::Component::WIT
     end
 
     private def version : String?
-      return nil unless @token.symbol?("@")
-      text = @lexer.version
-      advance
-      text
+      @token.symbol?("@") ? version_text : nil
     end
 
     private def package_item(metadata : Metadata) : AST::PackageItem
@@ -203,7 +200,11 @@ module Awsm::Component::WIT
 
     private def version_field : String
       field("version")
-      # Versions are not made of tokens, so the lexer must be right before one.
+      version_text
+    end
+
+    # Versions are not made of tokens, so the lexer must be right before one.
+    private def version_text : String
       @lexer.skip_blanks
       text = @lexer.version
       advance
