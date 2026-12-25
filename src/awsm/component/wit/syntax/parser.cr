@@ -117,10 +117,25 @@ module Awsm::Component::WIT
       AST::PackageDeclaration.new(metadata, package_name(namespace), position)
     end
 
-    # The rest of a package name after the colon.
+    # The rest of a package name after the first colon.
     private def package_name(namespace : AST::Identifier) : PackageName
-      name = identifier
-      PackageName.new(namespace.name, name.name, version)
+      namespaces, names = package_parts(namespace)
+      PackageName.new(namespaces.join(':'), names.join('/'), version)
+    end
+
+    # The namespaces and the names of a package or member of a package, of which
+    # the first namespace and the colon after it have been read.
+    private def package_parts(first : AST::Identifier) : {Array(AST::Identifier), Array(AST::Identifier)}
+      namespaces = [first]
+      names = [identifier]
+      while accept(":")
+        namespaces << names.pop
+        names << identifier
+      end
+      while accept("/")
+        names << identifier
+      end
+      {namespaces, names}
     end
 
     private def version : String?
@@ -225,10 +240,15 @@ module Awsm::Component::WIT
 
     private def path_after(first : AST::Identifier) : AST::Path
       return AST::Path.new(nil, first) unless accept(":")
-      package = identifier
-      expect("/")
-      name = identifier
-      AST::Path.new(PackageName.new(first.name, package.name, version), name)
+      namespaces, names = package_parts(first)
+      # Reports that there should be a member.
+      expect("/") if names.size == 1
+      member_path(namespaces, names)
+    end
+
+    private def member_path(namespaces : Array(AST::Identifier), names : Array(AST::Identifier)) : AST::Path
+      name = names.pop
+      AST::Path.new(PackageName.new(namespaces.join(':'), names.join('/'), version), name)
     end
 
     private def use(metadata : Metadata) : AST::Use
@@ -300,6 +320,8 @@ module Awsm::Component::WIT
       export = advance.text == "export"
       name = identifier
       if @token.symbol?(":")
+        # Tells `a: b:c:d/e` from `a:b:c:d/e`.
+        separate = @lexer.blank?
         advance
         if @token.keyword?("interface")
           advance
@@ -307,14 +329,17 @@ module Awsm::Component::WIT
         elsif accessor? || !@token.kind.identifier?
           return AST::Extern.new(metadata, export, name, function_after(metadata, name))
         end
-        second = identifier
-        if accept("/")
-          # What looked like a name was the namespace of a path.
-          member = identifier
-          item = AST::Path.new(PackageName.new(name.name, second.name, version), member)
-          name = nil
+        namespaces, names = package_parts(name)
+        if names.size == 1 && namespaces.size == 1
+          item = AST::Path.new(nil, names.first)
+        elsif names.size > 1 && (namespaces.size == 2 || (separate && namespaces.size > 2))
+          # `name: namespace:package/interface`.
+          item = member_path(namespaces[1..], names)
         else
-          item = path_after(second)
+          # What looked like a name was the namespace of a path.
+          expect("/") if names.size == 1
+          item = member_path(namespaces, names)
+          name = nil
         end
       else
         item = AST::Path.new(nil, name)
@@ -373,6 +398,9 @@ module Awsm::Component::WIT
       when "variant"
         name = definition_name
         definition = AST::VariantDef.new(list("{", "}") { variant_case })
+      when "union"
+        name = definition_name
+        definition = AST::UnionDef.new(list("{", "}") { union_case })
       when "enum"
         name = definition_name
         definition = AST::EnumDef.new(list("{", "}") { label })
@@ -407,6 +435,15 @@ module Awsm::Component::WIT
       payload = type
       expect(")")
       AST::Case.new(name, payload, docs)
+    end
+
+    private def union_case : AST::Field
+      docs = @token.docs
+      name = identifier
+      expect("(")
+      payload = type
+      expect(")")
+      AST::Field.new(name, payload, docs)
     end
 
     private def label : AST::Label
@@ -445,7 +482,7 @@ module Awsm::Component::WIT
     private def nested_type : AST::Type
       return identifier if @token.kind.identifier?
       fail("expected a type, found #{@token}") unless @token.kind.keyword?
-      AST::Primitive.each { |primitive| return primitive if accept_keyword(primitive.to_wit) }
+      AST::Primitive.each { |primitive| return primitive if accept_keyword(primitive.label) }
       case name = @token.text
       when "list"   then list_type
       when "map"    then map_type
@@ -498,7 +535,7 @@ module Awsm::Component::WIT
       parameter do
         position = @token.position
         key = type
-        unless key.is_a?(AST::Primitive) && key.key?
+        if !key.is_a?(AST::Primitive) || key.f32? || key.f64? || key.error_context?
           fail("map keys must be booleans, integers, characters or strings", position)
         end
         expect(",")

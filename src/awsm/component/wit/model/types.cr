@@ -1,5 +1,5 @@
 module Awsm::Component::WIT
-  # A builtin type without parameters.
+  # A builtin type without parameters, such as `u32`.
   alias Primitive = AST::Primitive
 
   # Declared here for the aliases below; see the definition.
@@ -105,11 +105,14 @@ module Awsm::Component::WIT
   # What a name stands for. A `Type` makes it an alias.
   record RecordType, fields : Array(Field)
   record VariantType, cases : Array(Case)
+
+  # A variant whose cases can be told apart by the type of their payload.
+  record UnionType, cases : Array(Field)
   record EnumType, cases : Array(Label)
   record FlagsType, flags : Array(Label)
   record ResourceType
 
-  alias Definition = Type | RecordType | VariantType | EnumType | FlagsType | ResourceType
+  alias Definition = Type | RecordType | VariantType | UnionType | EnumType | FlagsType | ResourceType
 
   # Walks over and rebuilds types.
   #
@@ -132,6 +135,7 @@ module Awsm::Component::WIT
         definition.ok.try { |type| yield type }
         definition.error.try { |type| yield type }
       in RecordType  then definition.fields.each { |field| yield field.type }
+      in UnionType   then definition.cases.each { |item| yield item.type }
       in VariantType then definition.cases.each { |item| item.type.try { |type| yield type } }
       end
     end
@@ -164,6 +168,8 @@ module Awsm::Component::WIT
       in EnumType, FlagsType, ResourceType then definition
       in RecordType
         RecordType.new(definition.fields.map { |field| field.copy_with(type: replace(field.type, names)) })
+      in UnionType
+        UnionType.new(definition.cases.map { |item| item.copy_with(type: replace(item.type, names)) })
       in VariantType
         VariantType.new(definition.cases.map { |item| item.copy_with(type: replace(item.type, names)) })
       end

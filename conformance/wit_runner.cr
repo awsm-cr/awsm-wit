@@ -84,6 +84,7 @@ class Dump
         in ResourceType then @json.string("resource")
         in RecordType   then form("record") { definition.fields.each { |field| member(field.name, field.docs, field.type) } }
         in VariantType  then form("variant") { definition.cases.each { |item| member(item.name, item.docs, item.type) } }
+        in UnionType    then form("union") { definition.cases.each { |item| member(item.name, item.docs, item.type) } }
         in EnumType     then form("enum") { definition.cases.each { |label| member(label.name, label.docs, nil) } }
         in FlagsType    then form("flags") { definition.flags.each { |label| member(label.name, label.docs, nil) } }
         end
@@ -105,11 +106,11 @@ class Dump
 
   private def type(type : Type) : Nil
     case type
-    in AST::Primitive then @json.string(type.to_wit)
+    in AST::Primitive then @json.string(type.label)
     in OwnType        then form("own") { type(type.resource) }
     in BorrowType     then form("borrow") { type(type.resource) }
     in ListType       then form("list") { type(type.element); @json.scalar(type.length) }
-    in MapType        then form("map") { @json.string(type.key.to_wit); type(type.value) }
+    in MapType        then form("map") { @json.string(type.key.label); type(type.value) }
     in OptionType     then form("option") { type(type.payload) }
     in ResultType     then form("result") { type(type.ok); type(type.error) }
     in TupleType      then form("tuple") { type.types.each { |item| type(item) } }
@@ -132,12 +133,20 @@ STDIN.each_line do |line|
         path = job["path"].as_s
         features = job["features"].as_a?.try(&.map(&.as_s))
         resolution = Awsm::Component::WIT.load(path, features: features)
+        if target = job["encode"]?.try(&.as_s)
+          bytes = Encoder.encode(resolution.root)
+          File.write(target, bytes)
+          json.field("decoded") { Dump.new(json).packages(Decoder.decode(bytes)) }
+        end
+        if target = job["write"]?.try(&.as_s)
+          File.write(target, Printer.print(resolution))
+        end
         json.field("packages") { Dump.new(json).packages(resolution) }
       end
     end
   end
   puts answer
-rescue error : Error
+rescue error : Awsm::Error::Base
   puts({error: error.message}.to_json)
 rescue error
   puts({crash: "#{error.class}: #{error.message}"}.to_json)

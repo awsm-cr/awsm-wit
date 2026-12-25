@@ -21,6 +21,20 @@ module Awsm::Component::WIT
       new(io).file(file)
     end
 
+    # Prints resolved packages: the root, and all others nested in it.
+    #
+    # Comments that are not documentation are lost, as are gated definitions
+    # whose feature was not enabled.
+    def self.print(resolution : Resolution) : String
+      others = resolution.packages.values.reject(&.same?(resolution.root))
+      print(SyntaxBuilder.file(resolution.root, "", others))
+    end
+
+    # Prints a single resolved package, without those that it refers to.
+    def self.print(package : Package) : String
+      print(SyntaxBuilder.file(package, ""))
+    end
+
     protected def initialize(@io : IO)
       @depth = 0
     end
@@ -92,7 +106,12 @@ module Awsm::Component::WIT
     end
 
     private def package_name(name : PackageName) : String
-      "#{escape(name.namespace)}:#{escape(name.name)}#{name.version.try { |version| "@#{version}" }}"
+      "#{package_path(name)}#{name.version.try { |version| "@#{version}" }}"
+    end
+
+    private def package_path(name : PackageName) : String
+      namespace = name.namespace.split(':').join(':') { |part| escape(part) }
+      "#{namespace}:#{name.name.split('/').join('/') { |part| escape(part) }}"
     end
 
     private def escape(name : AST::Identifier | String) : String
@@ -102,7 +121,7 @@ module Awsm::Component::WIT
 
     private def path(path : AST::Path) : String
       package = path.package || return escape(path.name)
-      "#{escape(package.namespace)}:#{escape(package.name)}/#{escape(path.name)}#{package.version.try { |version| "@#{version}" }}"
+      "#{package_path(package)}/#{escape(path.name)}#{package.version.try { |version| "@#{version}" }}"
     end
 
     private def renamed(name : String, other : AST::Identifier?) : String
@@ -172,6 +191,7 @@ module Awsm::Component::WIT
       in AST::AliasDef   then line("type #{name} = #{type(definition.type)};")
       in AST::RecordDef  then members("record #{name}", definition.fields) { |field| "#{escape(field.name)}: #{type(field.type)}" }
       in AST::VariantDef then members("variant #{name}", definition.cases) { |item| "#{escape(item.name)}#{item.type.try { |payload| "(#{type(payload)})" }}" }
+      in AST::UnionDef   then members("union #{name}", definition.cases) { |item| "#{escape(item.name)}(#{type(item.type)})" }
       in AST::EnumDef    then members("enum #{name}", definition.cases) { |label| escape(label.name) }
       in AST::FlagsDef   then members("flags #{name}", definition.flags) { |label| escape(label.name) }
       in AST::ResourceDef
@@ -192,10 +212,10 @@ module Awsm::Component::WIT
 
     private def type(type : AST::Type) : String
       case type
-      in AST::Primitive  then type.to_wit
+      in AST::Primitive  then type.label
       in AST::Identifier then escape(type)
       in AST::ListType   then "list<#{type(type.element)}#{type.length.try { |length| ", #{length}" }}>"
-      in AST::MapType    then "map<#{type.key.to_wit}, #{type(type.value)}>"
+      in AST::MapType    then "map<#{type.key.label}, #{type(type.value)}>"
       in AST::OptionType then "option<#{type(type.payload)}>"
       in AST::TupleType  then "tuple<#{type.types.join(", ") { |item| type(item) }}>"
       in AST::StreamType then "stream#{type.element.try { |element| "<#{type(element)}>" }}"

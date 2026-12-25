@@ -9,5 +9,9 @@ crystal: '>= 1.18.2'
 dependencies:
   awsm-component-ast:
     github: awsm-cr/awsm-component-ast
+  awsm-component-validator:
+    github: awsm-cr/awsm-component-validator
+  awsm-component-wasm:
+    github: awsm-cr/awsm-component-wasm
 
 license: MIT

@@ -35,3 +35,18 @@ jobs:
         with:
           crystal: latest
       - run: crystal tool format --check
+
+  conformance:
+    name: Comparison with wasm-tools
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: latest
+      - uses: bytecodealliance/actions/wasm-tools/setup@v1
+        with:
+          version: 1.264.0
+      - run: shards install
+      - run: crystal build conformance/wit_runner.cr -o wit_runner
+      - run: python3 conformance/run.py ./wit_runner

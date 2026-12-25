@@ -72,6 +72,11 @@ module Awsm::Component::WIT
       comments
     end
 
+    # Whether there is a space or line break right here.
+    def blank? : Bool
+      @reader.current_char.ascii_whitespace?
+    end
+
     # Whether this is the next character after whitespace and comments.
     def follows?(char : Char) : Bool
       skip_blanks

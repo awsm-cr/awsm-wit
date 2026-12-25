@@ -21,12 +21,30 @@ module Awsm::Component::WIT
         case item
         when AST::TypeDefinition then declare(item.name, item, item.name)
         when AST::Use            then item.names.each { |name| declare(name.local, item, name.name) }
-        when AST::Function       then @functions << item.name.name
+        when AST::Function
+          # Whether features are active does not matter to names.
+          fail("function `#{item.name}` is defined twice", item.name) unless @functions.add?(full_name(item))
         end
+      end
+      @functions.each do |name|
+        @definitions[name]?.try { |_, original| fail("`#{name}` is both a type and a function", original) }
       end
       # Empty lists of names still refer to an interface.
       items.each { |item| used_interface(item) if item.is_a?(AST::Use) }
       sorted_names.each { |name| define(name) }
+    end
+
+    private def full_name(function : AST::Function) : String
+      function.accessor.none? ? function.name.name : "[#{function.accessor.to_s.downcase}]#{function.name}"
+    end
+
+    # The same for the functions of a resource.
+    private def check_unique(methods : Array(AST::Function)) : Nil
+      names = Set(String).new
+      methods.each do |method|
+        next if names.add?("#{full_name(method)} #{method.constructor}")
+        fail(method.constructor ? "there are several constructors" : "function `#{method.name}` is defined twice", method.name)
+      end
     end
 
     private def fail(message : String, name : AST::Identifier) : NoReturn
@@ -36,6 +54,7 @@ module Awsm::Component::WIT
     private def declare(name : AST::Identifier, item : AST::TypeDefinition | AST::Use, original : AST::Identifier) : Nil
       fail("`#{name}` is defined twice", name) if @definitions.has_key?(name.name)
       @definitions[name.name] = {item, original}
+      item.as?(AST::TypeDefinition).try(&.definition.as?(AST::ResourceDef)).try { |resource| check_unique(resource.methods) }
       return if @gates.active?(item.metadata, name.position)
       check_methods(item, name)
       @inactive << name.name
@@ -76,6 +95,7 @@ module Awsm::Component::WIT
       case definition
       in AST::AliasDef                                 then yield definition.type
       in AST::RecordDef                                then definition.fields.each { |field| yield field.type }
+      in AST::UnionDef                                 then definition.cases.each { |item| yield item.type }
       in AST::VariantDef                               then definition.cases.each { |item| item.type.try { |type| yield type } }
       in AST::EnumDef, AST::FlagsDef, AST::ResourceDef then nil
       end
@@ -175,6 +195,11 @@ module Awsm::Component::WIT
       in AST::VariantDef
         check_labels("case", definition.cases.map(&.name), name)
         VariantType.new(definition.cases.map { |item| Case.new(item.name.name, resolve(item.type), item.docs) })
+      in AST::UnionDef
+        check_labels("case", definition.cases.map(&.name), name)
+        cases = definition.cases.map { |item| Field.new(item.name.name, resolve(item.type), item.docs) }
+        UnionCases.check(cases)
+        UnionType.new(cases)
       in AST::EnumDef
         check_labels("case", definition.cases.map(&.name), name)
         EnumType.new(labels(definition.cases))

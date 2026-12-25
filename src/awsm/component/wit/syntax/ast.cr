@@ -1,11 +1,15 @@
 module Awsm::Component::WIT
   # A package name such as `wasi:http@0.2.0`.
+  #
+  # The parts of nested namespaces are separated by `:` and those of nested
+  # packages by `/`, so that `a:b:c/d` is the package `c/d` in the namespace
+  # `a:b`. Components cannot refer to such packages yet.
   record PackageName, namespace : String, name : String, version : String? = nil do
     # Parses a package name; nil when it is malformed.
     def self.parse(text : String) : PackageName?
       path, at, version = text.partition('@')
-      namespace, colon, name = path.partition(':')
-      return nil unless !colon.empty? && Names.label?(namespace) && Names.label?(name)
+      namespace, colon, name = path.rpartition(':')
+      return nil unless !colon.empty? && (namespace.split(':') + name.split('/')).all? { |part| Names.label?(part) }
       return nil unless at.empty? || Semver.valid?(version)
       new(namespace, name, at.empty? ? nil : version)
     end
@@ -49,31 +53,7 @@ module Awsm::Component::WIT
     record Path, package : PackageName?, name : Identifier
 
     # A builtin type without parameters.
-    enum Primitive
-      Bool
-      S8
-      U8
-      S16
-      U16
-      S32
-      U32
-      S64
-      U64
-      F32
-      F64
-      Char
-      String
-      ErrorContext
-
-      def to_wit : ::String
-        error_context? ? "error-context" : to_s.downcase
-      end
-
-      # Whether a map can have keys of this type.
-      def key? : ::Bool
-        !(f32? || f64? || error_context?)
-      end
-    end
+    alias Primitive = ::Awsm::Component::AST::Primitive
 
     alias Type = Primitive | Identifier | ListType | MapType | OptionType | ResultType | TupleType | StreamType | FutureType | HandleType
 
@@ -138,19 +118,20 @@ module Awsm::Component::WIT
       end
     end
 
-    # A record field or variant case.
+    # Members of definitions. The cases of a union are fields.
     record Field, name : Identifier, type : Type, docs : String?
     record Case, name : Identifier, type : Type?, docs : String?
     record Label, name : Identifier, docs : String?
 
     record RecordDef, fields : Array(Field)
     record VariantDef, cases : Array(Case)
+    record UnionDef, cases : Array(Field)
     record EnumDef, cases : Array(Label)
     record FlagsDef, flags : Array(Label)
     record ResourceDef, methods : Array(Function)
     record AliasDef, type : Type
 
-    alias Definition = RecordDef | VariantDef | EnumDef | FlagsDef | ResourceDef | AliasDef
+    alias Definition = RecordDef | VariantDef | UnionDef | EnumDef | FlagsDef | ResourceDef | AliasDef
 
     record TypeDefinition, metadata : Metadata, name : Identifier, definition : Definition
 

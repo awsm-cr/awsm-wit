@@ -5,27 +5,7 @@
 
 [![CI](https://github.com/awsm-cr/awsm-wit/actions/workflows/ci.yml/badge.svg)](https://github.com/awsm-cr/awsm-wit/actions/workflows/ci.yml)
 
-Zero-dependency **WebAssembly Interface Types (WIT 0.2 & 0.3)** lexer, AST, recursive-descent parser, and formatter/printer in pure Crystal.
-
-Use `awsm-wit` to parse, inspect, validate syntax, format, or generate Crystal/guest bindings from `.wit` interface definitions without pulling in any WebAssembly binary or runtime dependencies.
-
-## Features & Capabilities
-
-- **Complete WIT 0.2 & 0.3 Grammar**:
-  - `package` declarations with namespaces, names, and SemVer versions (`package wasi:http@0.3.0;`)
-  - `interface` and `world` declarations (`import`, `export`, `use`, `include`)
-  - **WASI 0.3 Async & Concurrency Types**: `async func`, `stream<T>`, `future<T>`, `error-context`
-  - **Resources**: `resource` blocks with `constructor(...)`, `static func(...)`, instance methods, `async` methods, and `own<T>` / `borrow<T>` handle types
-  - **Compound & Primitive Types**: `record`, `variant`, `enum`, `flags`, `tuple`, `list<T>`, `option<T>`, `result<T, E>` (including `result<_, E>` and `result`), and all scalar primitives (`bool`, `u8..u64`, `s8..s64`, `f32`, `f64`, `char`, `string`)
-  - Doc comment preservation (`///`) and kebab-case / `%escaped` identifiers
-- **Lossless Formatting (`Awsm::Component::WIT::Printer`)**:
-  - Pretty-prints `WIT::AST::Document` back to canonical, roundtrip-parseable `.wit` source
-- **Structured Errors**:
-  - Raises `Awsm::Component::WIT::ParseError` with line and column numbers on syntax errors
-
-## Installation
-
-Add `awsm-wit` to your `shard.yml`:
+[WIT](https://github.com/WebAssembly/component-model/blob/5a1a972d35f3583bc818577cf787ecf21f8bc0a2/design/mvp/WIT.md) in pure Crystal: parses, resolves and prints packages, and converts them from and to WebAssembly components.
 
 ```yaml
 dependencies:
@@ -33,68 +13,71 @@ dependencies:
     github: awsm-cr/awsm-wit
 ```
 
-Run `shards install`.
-
 ## Usage
 
-### Parsing and Inspecting a WIT 0.3 File
+`WIT.load` reads a file, or a directory with the package's `*.wit` files and its dependencies in `deps`. `WIT.parse` does the same for a string.
 
 ```crystal
 require "awsm-wit"
 
-wit = <<-WIT
-package wasi:http@0.3.0;
+resolution = Awsm::Component::WIT.parse(<<-WIT)
+  package example:app@1.0.0;
 
-interface types {
-  resource fields {
-    constructor();
-    get: func(name: string) -> list<list<u8>>;
-    append: func(name: string, value: list<u8>) -> result<_, error-context>;
+  interface files {
+    resource file {
+      constructor(path: string);
+      read: async func(size: u64) -> stream<u8>;
+    }
   }
 
-  record request {
-    headers: own<fields>,
-    body: stream<u8>,
-    trailers: future<option<own<fields>>>,
+  world app {
+    import files;
+    export run: func();
   }
+  WIT
 
-  handle: async func(req: request) -> result<request, error-context>;
-}
-
-world proxy {
-  import types;
-  export types;
-}
-WIT
-
-tokens = Awsm::Component::WIT::Lexer.new(wit).tokenize
-doc = Awsm::Component::WIT::Parser.new(tokens).parse
-
-puts "Package: #{doc.package.try(&.to_s)}"
-doc.items.each do |item|
-  case item
-  when Awsm::Component::WIT::AST::Interface
-    puts "Interface: #{item.name} (#{item.items.size} items)"
-  when Awsm::Component::WIT::AST::World
-    puts "World: #{item.name} (#{item.items.size} items)"
-  end
+resolution.world.imports.keys # => ["example:app/files@1.0.0"]
+resolution.root.interfaces["files"].functions.each_value do |function|
+  puts function.name # => [constructor]file, [method]file.read
 end
 ```
 
-### Pretty-Printing / Formatting WIT
+In the result every name is linked to what it refers to, `include`s are expanded, and worlds import what their interfaces depend on. Invalid input raises `WIT::ParseError` or `WIT::ResolutionError`, which know the line and column.
+
+Items behind `@unstable` are left out unless their feature is enabled: `WIT.load("wit", features: ["fancy"])`, or `features: nil` for all.
+
+### Components
+
+`WIT::Encoder` writes a package in the binary form that registries distribute. `WIT::Decoder` reads that form, and also the world of any other component. `WIT.load` accepts `*.wasm` and `*.wat` files as well, also in `deps`.
 
 ```crystal
-formatted = Awsm::Component::WIT::Printer.new.print(doc)
-puts formatted
+File.write("app.wasm", Awsm::Component::WIT::Encoder.encode(resolution.root))
+puts Awsm::Component::WIT::Printer.print(Awsm::Component::WIT.load("app.wasm"))
 ```
 
-## Development & Testing
+### Formatting
+
+`WIT::Printer` also prints a file that was only parsed, for which no dependencies are needed. Comments that are not documentation are lost.
+
+```crystal
+file = Awsm::Component::WIT::Parser.parse(File.read("app.wit"), "app.wit")
+puts Awsm::Component::WIT::Printer.print(file)
+```
+
+## Conformance
+
+On every push, the results are compared with `wasm-tools` 1.264.0 for the tests of its parser and encoder and for the WASI packages of every release from 0.2.0 to 0.3.3. See [`conformance/`](conformance/README.md).
+
+`union` types and nested namespaces and packages are supported as specified, although `wasm-tools` does not know them. Packages with such names have no binary form.
+
+## Development
 
 ```bash
 crystal spec
+crystal spec -Dmt
 crystal tool format --check
 ```
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).

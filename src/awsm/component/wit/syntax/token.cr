@@ -15,7 +15,7 @@ module Awsm::Component::WIT
       "_", "as", "async", "bool", "borrow", "char", "constructor", "enum", "error-context", "export", "f32", "f64",
       "flags", "from", "func", "future", "import", "include", "interface", "list", "map", "option", "own", "package",
       "record", "resource", "result", "s16", "s32", "s64", "s8", "static", "stream", "string", "tuple", "type", "u16",
-      "u32", "u64", "u8", "use", "variant", "with", "world",
+      "u32", "u64", "u8", "union", "use", "variant", "with", "world",
     }
 
     def symbol?(text : ::String) : Bool

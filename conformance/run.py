@@ -1,18 +1,24 @@
 #!/usr/bin/env python3
-"""Compares awsm-wit with wasm-tools on real WIT packages and enforces the result.
+"""Compares awsm-wit with wasm-tools on real WIT packages.
 
 - `ui/`: the tests of the reference parser, which come with the resolved
   packages that they stand for, or are invalid and must be rejected.
+- `interfaces/`: packages that wasm-tools tests its encoding with, as text and
+  as components.
+- `components/`: components made of modules, to read the world of each.
 - `wasi/`: the WASI interfaces as of every release, compared with what
   `wasm-tools component wit --json` makes of them.
 
-Every valid file is also printed; wasm-tools must read the same from the result.
+Every valid package is checked in these ways, always against wasm-tools:
 
-The run fails unless the set of failing cases is exactly what
-`known_failures.txt` lists: new failures fail the build, and so do stale
-entries, so the list can only shrink.
+- resolved: awsm-wit resolves it to the same.
+- printed: the files mean the same after awsm-wit printed them again.
+- written: so does the resolved package written as a single file.
+- encoded: wasm-tools reads the same from our encoding as from its own.
+- decoded: awsm-wit reads the same from the encoding of wasm-tools, and from ours.
 
-Needs git, and `wasm-tools` on PATH (or WASM_TOOLS). All inputs are pinned.
+Any failure fails the run. Needs git, and `wasm-tools` on PATH (or WASM_TOOLS).
+All inputs are pinned.
 """
 import argparse
 import concurrent.futures as futures
@@ -28,6 +34,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS_URL = "https://github.com/bytecodealliance/wasm-tools.git"
 TOOLS_REF = "9929c14cfcaf56a0024eb43f7e41495bcda14cbc"  # v1.264.0
 UI = "crates/wit-parser/tests/ui"
+INTERFACES = "crates/wit-component/tests/interfaces"
+COMPONENTS = "crates/wit-component/tests/components"
 WASI_URL = "https://github.com/WebAssembly/WASI.git"
 WASI_REFS = {
     "v0.2.0": "70214b878af4ce45889b4ad9d26a7ac98db8931b",
@@ -48,6 +56,9 @@ WASI_REFS = {
     "v0.3.2": "bdadbbb8cadd287cc5014c4b5a0bf76efc60291c",
     "v0.3.3": "b21c0a17b777e13af68e2a34dd4e3b4ec4523b3e",
 }
+# These modules have memories with custom page sizes. That is a proposal, not part
+# of WebAssembly 3.0, and has nothing to do with WIT.
+EXCLUDED = {"adapt-custom-page-sizes", "custom-page-sizes"}
 WORKERS = 6
 
 
@@ -70,7 +81,7 @@ def checkout(directory, url, refs):
         shutil.rmtree(partial, ignore_errors=True)
         archive = io.BytesIO(git(repository, "archive", ref, capture_output=True).stdout)
         with tarfile.open(fileobj=archive) as tar:
-            wanted = [member for member in tar if member.name.endswith(".wit") or member.name.startswith(UI)]
+            wanted = [member for member in tar if member.name.endswith(".wit") or member.name.startswith((UI, INTERFACES, COMPONENTS))]
             tar.extractall(partial, wanted, filter="data")
         os.rename(partial, os.path.join(directory, name))
 
@@ -248,6 +259,34 @@ def reference(tools, path, features):
     return (json.loads(process.stdout), None) if process.returncode == 0 else (None, process.stderr.strip().split("\n")[0])
 
 
+def encode(tools, path, features, target):
+    """Has wasm-tools encode a package. Returns the file and an error if there is one."""
+    flags = ["--all-features"] if features is None else ["--features", ",".join(features)]
+    process = subprocess.run([tools, "component", "wit", path, "--wasm", "-o", target, *flags], capture_output=True, text=True, timeout=60)
+    return target, process.stderr.strip() if process.returncode else None
+
+
+def copies(valid, directory):
+    """Copies packages. Returns the jobs that print each of their files, and where the packages are."""
+    shutil.rmtree(directory, ignore_errors=True)
+    jobs, roots = {}, {}
+    for name, path in valid.items():
+        target = os.path.join(directory, name)
+        if os.path.isfile(path):
+            if path.endswith(".wit"):
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                roots[name] = target + ".wit"
+                jobs[name, roots[name]] = {"print": path}
+            continue
+        shutil.copytree(path, target)
+        roots[name] = target
+        for root, _, names in os.walk(target):
+            for file in (file for file in names if file.endswith(".wit")):
+                file = os.path.join(root, file)
+                jobs[name, file] = {"print": os.path.join(path, os.path.relpath(file, target))}
+    return jobs, roots
+
+
 def compare(answer, expected):
     if "packages" not in answer:
         return answer.get("crash") or f"rejected: {answer.get('error')}"
@@ -259,18 +298,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("runner", help="wit_runner.cr, compiled")
     parser.add_argument("--work", default=os.path.join(HERE, ".work"), help="where inputs are kept")
-    parser.add_argument("--known", default=os.path.join(HERE, "known_failures.txt"))
-    parser.add_argument("--update", action="store_true", help="rewrite the known-failures list")
     parser.add_argument("--timeout", type=float, default=30, help="seconds for each batch of cases")
     options = parser.parse_args()
     tools = os.environ.get("WASM_TOOLS", "wasm-tools")
     work = os.path.abspath(options.work)
 
-    checkout(os.path.join(work, "tools"), TOOLS_URL, {"tests": TOOLS_REF})
+    checkout(os.path.join(work, "tools"), TOOLS_URL, {"wasm-tools": TOOLS_REF})
     checkout(os.path.join(work, "wasi"), WASI_URL, WASI_REFS)
 
     valid, invalid, features, expected = {}, {}, {}, {}
-    ui = os.path.join(work, "tools", "tests", UI)
+    ui = os.path.join(work, "tools", "wasm-tools", UI)
     for name in sorted(os.listdir(ui)):
         if name.endswith(".wit.json"):
             case = "ui/" + name[:-9]
@@ -284,85 +321,110 @@ def main():
         if not name.endswith(".result"):
             case = "ui/parse-fail/" + name.removesuffix(".wit")
             invalid[case], features[case] = os.path.join(failing, name), ["active"]
+    interfaces = os.path.join(work, "tools", "wasm-tools", INTERFACES)
+    for name in sorted(os.listdir(interfaces)):
+        path = os.path.join(interfaces, name)
+        if os.path.isdir(path) or name.endswith((".wit", ".wat")):
+            valid["interfaces/" + name], features["interfaces/" + name] = path, []
+    components = os.path.join(work, "tools", "wasm-tools", COMPONENTS)
+    for name in sorted(os.listdir(components)):
+        path = os.path.join(components, name, "component.wat")
+        if os.path.exists(path):
+            if name in EXCLUDED:
+                continue
+            valid["components/" + name], features["components/" + name] = path, []
     for release in WASI_REFS:
         for case, path in assemble(work, release, os.path.join(work, "wasi", release)).items():
             valid[case], features[case] = path, None
 
-    failures = {}
-    answers = ask(options.runner, {name: {"path": path, "features": features.get(name)} for name, path in {**valid, **invalid}.items()}, options.timeout)
-    with futures.ThreadPoolExecutor(WORKERS) as pool:
-        missing = [name for name in valid if name not in expected]
-        for name, (data, error) in zip(missing, pool.map(lambda name: reference(tools, valid[name], features[name]), missing)):
-            if error:
-                # Some releases refer to versions that they do not contain.
-                print(f"{name} is invalid: {error}")
-                invalid[name] = valid.pop(name)
-            else:
-                expected[name] = data
-    for name in valid:
-        failures[name] = compare(answers[name], expected[name])
-    for name in invalid:
-        if "error" not in answers[name]:
-            failures[name] = answers[name].get("crash") or "accepted"
+    outputs = os.path.join(work, "outputs")
+    shutil.rmtree(outputs, ignore_errors=True)
 
-    # Printed files must mean the same.
-    printed, jobs = os.path.join(work, "printed"), {}
-    shutil.rmtree(printed, ignore_errors=True)
-    for name, path in valid.items():
-        if path.endswith(".wat"):
+    def output(name, extension):
+        path = os.path.join(outputs, extension.replace(".", "-"), name) + extension
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        return path
+
+    failures = {}
+
+    def check(name, kind, problem):
+        if problem:
+            failures[name, kind] = problem
+
+    def parallel(function, names):
+        with futures.ThreadPoolExecutor(WORKERS) as pool:
+            return dict(zip(names, pool.map(function, names)))
+
+    # What wasm-tools makes of the valid packages.
+    for name, (data, error) in parallel(lambda name: reference(tools, valid[name], features[name]), [name for name in valid if name not in expected]).items():
+        if error:
+            # Some releases refer to versions that they do not contain.
+            print(f"{name} is invalid: {error}")
+            invalid[name] = valid.pop(name)
+        else:
+            expected[name] = data
+    encodings = parallel(lambda name: encode(tools, valid[name], features[name], output(name, ".reference.wasm")), list(valid))
+
+    jobs = {(name, "resolved"): {"path": path, "features": features[name], "encode": output(name, ".wasm"), "write": output(name, ".wit")} for name, path in valid.items()}
+    jobs.update({(name, "rejected"): {"path": path, "features": features[name]} for name, path in invalid.items()})
+    jobs.update({(name, "decoded"): {"path": path, "features": []} for name, (path, error) in encodings.items() if not error})
+    files, roots = copies(valid, os.path.join(work, "printed"))
+    jobs.update(files)
+    answers = ask(options.runner, jobs, options.timeout)
+
+    for name in invalid:
+        answer = answers[name, "rejected"]
+        check(name, "rejected", None if "error" in answer else answer.get("crash") or "accepted")
+    for name in valid:
+        check(name, "resolved", compare(answers[name, "resolved"], expected[name]))
+    for name, target in files:
+        if name not in roots:
             continue
-        target = os.path.join(printed, name) + (".wit" if os.path.isfile(path) else "")
-        if os.path.isfile(path):
-            os.makedirs(os.path.dirname(target), exist_ok=True)
-            jobs[f"{name}\0{target}"] = {"print": path}
-            continue
-        shutil.copytree(path, target)
-        for root, _, names in os.walk(target):
-            for file in names:
-                if file.endswith(".wit"):
-                    jobs[f"{name}\0{os.path.join(root, file)}"] = {"print": os.path.join(path, os.path.relpath(os.path.join(root, file), target))}
-    roots = {}
-    for key, answer in ask(options.runner, jobs, options.timeout).items():
-        name, target = key.split("\0")
-        roots[name] = None
+        answer = answers[name, target]
         if "text" in answer:
             with open(target, "w") as file:
                 file.write(answer["text"])
         else:
-            failures[name + " (printed)"] = answer.get("crash") or answer["error"]
-    def check(name):
-        path = os.path.join(printed, name)
-        data, error = reference(tools, path if os.path.isdir(path) else path + ".wit", features[name])
+            check(name, "printed", answer.get("crash") or answer["error"])
+
+    def same(path, features, wanted):
+        data, error = reference(tools, path, features)
         if error:
             return f"wasm-tools rejects it: {error}"
-        actual, wanted = Expected(data).packages(), Expected(expected[name]).packages()
+        actual, wanted = Expected(data).packages(), Expected(wanted).packages()
         return None if actual == wanted else difference(actual, wanted)
 
-    with futures.ThreadPoolExecutor(WORKERS) as pool:
-        for name, problem in zip(roots, pool.map(check, roots)):
-            failures.setdefault(name + " (printed)", problem)
+    def codec(name):
+        """Checks the encoding, and both ways to decode."""
+        path, error = encodings[name]
+        if error:
+            return f"wasm-tools cannot encode it: {error}", None
+        wanted, error = reference(tools, path, None)
+        if error:
+            return f"wasm-tools cannot read its own encoding: {error}", None
+        ours = answers[name, "resolved"].get("decoded")
+        return (same(output(name, ".wasm"), None, wanted),
+                compare(answers[name, "decoded"], wanted) or compare({"packages": ours}, wanted))
 
-    got = {name for name, problem in failures.items() if problem}
-    for name in sorted(got):
-        print(f"{name}: {failures[name]}")
-    for group in ("ui/parse-fail/", "ui/", "wasi/"):
-        cases = [name for name in {**valid, **invalid} if name.startswith(group) and (group != "ui/" or name in valid)]
-        reprinted = [name for name in roots if name.startswith(group)]
-        print(f"{group:16}{len([name for name in cases if name not in got]):5}/{len(cases)}"
-              + (f"   printed{len([name for name in reprinted if name + ' (printed)' not in got]):5}/{len(reprinted)}" if reprinted else ""))
-    if options.update:
-        with open(options.known, "w") as file:
-            file.writelines(name + "\n" for name in sorted(got))
-        return 0
-    known = {line.strip() for line in open(options.known)} - {""} if os.path.exists(options.known) else set()
-    for name in sorted(got - known):
-        print("NEW FAILURE", name)
-    for name in sorted(known - got):
-        print("NOW PASSES (remove from known failures)", name)
-    if got != known:
-        return 1
-    print(f"OK with {len(known)} known failures" if known else "OK")
-    return 0
+    done = [name for name in valid if "packages" in answers[name, "resolved"]]
+    for name, problem in parallel(lambda name: same(roots[name], features[name], expected[name]), [name for name in roots if (name, "printed") not in failures]).items():
+        check(name, "printed", problem)
+    for name, problem in parallel(lambda name: same(output(name, ".wit"), None, expected[name]), done).items():
+        check(name, "written", problem)
+    for name, problems in parallel(codec, done).items():
+        check(name, "encoded", problems[0])
+        check(name, "decoded", problems[1])
+
+    for (name, kind), problem in sorted(failures.items()):
+        print(f"FAIL {name} ({kind}): {problem}")
+    for group in ("ui/", "interfaces/", "components/", "wasi/"):
+        columns = {"rejected": invalid, "resolved": valid, "printed": roots, "written": valid, "encoded": valid, "decoded": valid}
+        for kind, names in columns.items():
+            names = [name for name in names if name.startswith(group)]
+            passed = sum((name, kind) not in failures and (kind in ("rejected", "resolved", "printed") or name in done) for name in names)
+            if names:
+                print(f"{group:12}{kind:10}{passed:5}/{len(names)}")
+    return 1 if failures else 0
 
 
 if __name__ == "__main__":
