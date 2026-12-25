@@ -4,10 +4,10 @@ Compares awsm-wit with `wasm-tools` and fails on any difference.
 
 ```bash
 crystal build conformance/wit_runner.cr -o wit_runner
-python3 conformance/run.py ./wit_runner
+crystal run conformance/run.cr -- ./wit_runner
 ```
 
-It needs Python 3.12, git, and `wasm-tools` 1.264.0 on `PATH` or in `WASM_TOOLS`. The inputs are fetched by commit into `conformance/.work`:
+It needs git, and `wasm-tools` 1.264.0 on `PATH` or in `WASM_TOOLS`. The inputs are fetched by commit into `conformance/.work`, as `corpus.cr` says:
 
 | Group | Input |
 | --- | --- |
@@ -29,15 +29,15 @@ There is no list of known failures. Two components are excluded, `custom-page-si
 
 ## Runner
 
-`wit_runner.cr` answers jobs, one JSON object per line on stdin, with one line each. `{"path": ..., "features": [...]}` resolves a package and answers `{"packages": ...}`: interfaces and worlds by name, with every reference to a type written as `["name", interface, type]`. `run.py` brings the JSON of `wasm-tools` into the same form. A job can also name files to `write` the printed and to `encode` the binary package to. `{"print": ...}` only parses and prints a file. Errors are answered with `{"error": ...}`; anything else that is raised, and a runner that dies or hangs, counts as a failure.
+`wit_runner.cr` answers jobs, one JSON object per line on stdin, with one line each. `{"path": ..., "features": [...]}` resolves a package and answers `{"packages": ...}`: interfaces and worlds by name, with every reference to a type written as `["name", interface, type]`. `resolved_packages.cr` brings the JSON of `wasm-tools` into the same form. A job can also name files to `write` the printed and to `encode` the binary package to. `{"print": ...}` only parses and prints a file. Errors are answered with `{"error": ...}`; anything else that is raised, and a runner that dies or hangs, counts as a failure.
 
 ## Componentizer
 
-`componentize.py` compares the components that `WIT::Componentizer` makes with those of `wasm-tools component new`: both must be valid and have the same world and the same canonical definitions.
+`run_componentize.cr` compares the components that `WIT::Componentizer` makes with those of `wasm-tools component new`: both must be valid and have the same world and the same canonical definitions.
 
 ```bash
 crystal build conformance/componentize.cr -o componentize
-python3 conformance/componentize.py ./componentize
+crystal run conformance/run_componentize.cr -- ./componentize
 ```
 
 | Group | Input |

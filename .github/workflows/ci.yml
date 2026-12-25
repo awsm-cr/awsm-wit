@@ -59,7 +59,8 @@ jobs:
           version: 1.264.0
       - run: shards install
       - run: crystal build conformance/wit_runner.cr -o wit_runner
-      - run: python3 conformance/run.py ./wit_runner
+      - run: crystal build conformance/run.cr -o run_wit
+      - run: ./run_wit ./wit_runner
 
   componentizer:
     name: Comparison with wasm-tools component new
@@ -75,4 +76,5 @@ jobs:
           version: 1.264.0
       - run: shards install
       - run: crystal build conformance/componentize.cr -o componentize
-      - run: python3 conformance/componentize.py ./componentize
+      - run: crystal build conformance/run_componentize.cr -o run_componentize
+      - run: ./run_componentize ./componentize
