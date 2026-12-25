@@ -178,7 +178,12 @@ module Awsm::Component::WIT
     private def self.walk(type : Type, found : Array(StreamType | FutureType)) : Nil
       # Handles do not contain what the resource is made of.
       return if type.is_a?(OwnType | BorrowType)
-      TypeWalk.each_part(type.is_a?(TypeDef) ? type.definition : type) { |part| walk(part, found) }
+      if type.is_a?(TypeDef)
+        definition = type.definition
+        # The type itself can be a stream or future.
+        return walk(definition, found) if definition.is_a?(Type)
+      end
+      TypeWalk.each_part(definition || type) { |part| walk(part, found) }
       found << type if type.is_a?(StreamType | FutureType)
     end
   end

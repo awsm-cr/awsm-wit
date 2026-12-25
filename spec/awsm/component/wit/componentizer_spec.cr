@@ -106,6 +106,26 @@ describe WIT::Componentizer do
     component.definitions.select(Awsm::Component::AST::CanonLower).map(&.options.async).should eq [true]
   end
 
+  it "counts streams and futures that have a name" do
+    component = componentize(<<-WIT, <<-WAT)
+      package a:b;
+      interface i {
+        type numbers = stream<f64>;
+        type later = future<numbers>;
+        f: func(a: later, b: stream<u8>);
+      }
+      world w { import i; }
+      WIT
+      (module
+        (import "a:b/i" "[stream-new-0]f" (func (result i64)))
+        (import "a:b/i" "[future-new-1]f" (func (result i64)))
+        (import "a:b/i" "[stream-new-2]f" (func (result i64)))
+        #{MEMORY})
+      WAT
+    types = component.definitions.compact_map(&.as?(Awsm::Component::AST::TypeDef).try(&.type.as?(Awsm::Component::AST::StreamDef)))
+    types.map(&.element.to_s).should eq ["F64", "U8"]
+  end
+
   it "removes the prefixes by which names were kept apart" do
     component = componentize("package a:b; world w { import get: func() -> u32; export run: func(); }", <<-WAT)
       (module (import "$root" "$root!get" (func (result i32))) (func (export "$root#run")))
