@@ -12,6 +12,8 @@ module Awsm::Component::WIT
     @reader : Char::Reader
 
     def initialize(@source : Source)
+      @work = Work.current?
+      @work.try(&.spend(@source.text.bytesize))
       check_characters
       @reader = Char::Reader.new(@source.text)
       @reader.next_char if @reader.current_char == '\uFEFF'
@@ -27,6 +29,7 @@ module Awsm::Component::WIT
     end
 
     def next_token : Token
+      @work.try(&.spend(1))
       docs = Documentation.join(comments)
       start = offset
       char = @reader.current_char

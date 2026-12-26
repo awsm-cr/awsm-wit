@@ -14,15 +14,20 @@ module Awsm::Component::WIT
 
     # Raises `ResolutionError` for cases that are not distinguishable.
     def self.check(cases : Array(Field)) : Nil
+      seen = Kinds::None
+      resources = Set(TypeDef).new.compare_by_identity
       cases.each_with_index do |item, i|
-        case structure(item.type)
+        case definition = structure(item.type)
         when UnionType, OptionType, ResultType
           raise ResolutionError.new("union case `#{item.name}` cannot be a union, option or result")
+        when OwnType, BorrowType
+          next if resources.add?(definition.resource.original)
+        else
+          kinds = kinds(definition)
+          next seen |= kinds if (seen & kinds).none?
         end
-        cases.each(within: i + 1..) do |other|
-          next if distinguishable?(structure(item.type), structure(other.type))
-          raise ResolutionError.new("union cases `#{item.name}` and `#{other.name}` are not distinguishable")
-        end
+        other = cases.first(i).find! { |earlier| !distinguishable?(structure(earlier.type), definition) }
+        raise ResolutionError.new("union cases `#{other.name}` and `#{item.name}` are not distinguishable")
       end
     end
 

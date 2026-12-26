@@ -92,6 +92,22 @@ describe WIT::Resolution do
     WIT::Metadata.new.gated?.should be_false
   end
 
+  it "takes time in proportion to the number of union cases, and counts it as work" do
+    text = String.build do |text|
+      text << "package a:b; interface i {"
+      8000.times { |index| text << " resource r#{index};" }
+      text << " union u { "
+      8000.times { |index| text << "c#{index}(own<r#{index}>), " }
+      text << "} }"
+    end
+    limit = Awsm::WorkLimit.new
+    before = Process.times.utime
+    limit.apply { resolved(text) }
+    (Process.times.utime - before).should be < 8
+    limit.used.should be > 50_000
+    expect_raises(Awsm::Error::WorkLimitExceeded) { Awsm::WorkLimit.new(10_000_u64).apply { resolved(text) } }
+  end
+
   it "supports unions" do
     resolved("package a:b; interface i { union u { a(u8), b(string), c(list<u8>) } }").should contain "union u {\n    a(u8),"
     expect_error "", "package a:b; interface i { union u { a(u8), b(u16) } }"
