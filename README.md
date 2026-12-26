@@ -8,6 +8,7 @@
 dependencies:
   awsm-wit:
     github: awsm-cr/awsm-wit
+    version: ~> 0.1.0
 ```
 
 ## Usage
